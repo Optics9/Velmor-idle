@@ -549,3 +549,64 @@ table.plain td.r, table.plain th.r { text-align: right; }
 .rare-row { gap: 16px 6px; margin-top: 16px; }
 .rare-row .islot .pct { font-size: 9px; top: -12px; }
 @media (max-width: 900px) { #bottombar .lvlbar { display: none; } #bottombar { gap: 8px; } }
+
+/* skill mastery tiers */
+.tier-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.tier { background: #1c1d22; border: 1px solid #2c2e34; border-radius: 6px; padding: 8px 10px; }
+.tier-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; font-size: 14px; }
+.tier-h .muted { font-size: 12px; }
+.sach { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 12.5px; border-top: 1px solid #26282e; }
+.sach .ck { width: 16px; height: 16px; border-radius: 50%; background: #2c2e34; color: #15161a; font-size: 11px; display: flex; align-items: center; justify-content: center; flex: none; }
+.sach.done .ck { background: #6fe07a; }
+.sach.done { color: #9aa0aa; }
+.sach-n { font-size: 11px; white-space: nowrap; }
+.sm-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.sm-card { display: flex; gap: 10px; align-items: center; padding: 10px 12px; cursor: pointer; }
+.sm-card:hover { border-color: #4a4d57; }
+.tier-pips { display: flex; gap: 3px; }
+.tier-pips i { width: 14px; height: 6px; border-radius: 3px; display: block; }
+.sh-mastery { cursor: pointer; }
+
+/* bars that fill every frame use a transform so they move smoothly without layout work */
+.bar > i[data-prog], .bar > i[data-patk], .bar > i[data-matk] { width: 100% !important; transform: scaleX(0); transform-origin: left center; will-change: transform; }
+
+/* ============================================================= phone layout */
+@media (max-width: 640px) {
+  #page { padding: 8px 10px 40px; }
+  .skill-head { gap: 8px; padding: 8px 10px; margin-bottom: 10px; }
+  .skill-head .sh-title { min-width: 0; gap: 8px; }
+  .skill-head .sh-title .ico { width: 28px; height: 28px; }
+  .skill-head .sh-title .t { font-size: 17px; }
+  .skill-head .sh-title .d { display: none; }
+  .skill-head .sh-bars { min-width: 100%; gap: 4px; }
+  .skill-head .sh-slots { width: 100%; justify-content: flex-start; gap: 8px; }
+  .mini-slot { font-size: 9px; }
+  .mini-slot .box { width: 36px; height: 36px; }
+  .mini-slot .box .ico { width: 28px; height: 28px; }
+  .skill-head .sh-slots .btn { margin-left: auto; }
+  /* long category rows scroll sideways instead of stacking */
+  .tabs { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 0 -10px 10px; padding: 0 10px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; white-space: nowrap; padding: 8px 12px; }
+  .cat-list { flex-direction: row; overflow-x: auto; margin: 0 -10px; padding: 0 10px 4px; scrollbar-width: none; }
+  .cat-list::-webkit-scrollbar { display: none; }
+  .cat-btn { flex: none; min-width: 150px; padding: 8px; }
+  .cat-btn.locked { min-width: 170px; }
+  .tall-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tcard { padding: 8px 6px; }
+  .tcard .nm { font-size: 15px; }
+  .tcard .ico.big { width: 76px; height: 76px; }
+  .wcard .art { width: 96px; }
+  .wcard .art .ico { width: 64px; height: 64px; }
+  .combat-layout:not(.fighting) .area-col { order: -1; }
+  .combat-layout .area-col { order: 0; }
+  .modal { width: calc(100vw - 16px) !important; max-height: calc(100vh - 24px); padding: 14px 12px; }
+  .modal .row { flex-wrap: wrap; }
+  .tier-list { grid-template-columns: 1fr; }
+  .astro-grid, .sm-grid { grid-template-columns: 1fr; }
+  .section-h { flex-wrap: wrap; }
+  .page-h { font-size: 20px; flex-wrap: wrap; }
+  button, .btn, [data-act] { touch-action: manipulation; }
+  .btn-sm { padding: 6px 10px; }
+}
+.sm-card .bar { margin: 4px 0 2px; }

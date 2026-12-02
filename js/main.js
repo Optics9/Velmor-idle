@@ -42,6 +42,7 @@
       }
       uiT += dt; saveT += dt; achT += dt;
       if (uiT >= 100) { uiT = 0; UI.live(); }
+      UI.fast();
       if (achT >= 5000) { achT = 0; G.checkAchievements(); }
       if (saveT >= 10000) { saveT = 0; G.save(); }
       requestAnimationFrame(frame);

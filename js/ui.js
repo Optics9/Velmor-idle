@@ -123,6 +123,21 @@
   };
 
   // ------------------------------------------------------------- live updates (no re-render)
+  // runs every animation frame: only the bars that move continuously, so they fill smoothly
+  UI.fast = function () {
+    const A = G.S.active;
+    const els = UI._progEls || [];
+    for (const e of els) {
+      let p = 0;
+      if (A && A.type === 'skill' && e.dataset.prog === A.skill + '|' + A.action && UI._iv) p = A.stun > 0 ? 0 : pct(A.progress, UI._iv);
+      e.style.transform = `scaleX(${p / 100})`;
+    }
+    if (A && A.type === 'combat' && UI._ps && UI._atkEls) {
+      const [pe, me] = UI._atkEls, m = R.monsters[A.monster], ps = UI._ps;
+      if (pe && pe.isConnected) pe.style.transform = `scaleX(${A.mHp > 0 ? pct(ps.interval - A.pT, ps.interval) / 100 : 0})`;
+      if (me && me.isConnected && m) me.style.transform = `scaleX(${A.mHp > 0 ? pct(m.interval - A.mT, m.interval) / 100 : 0})`;
+    }
+  };
   UI.live = function () {
     const S = G.S;
     $$('[data-lvl]').forEach(e => { const s = e.dataset.lvl; e.textContent = `${G.level(s)} / 99`; });
@@ -147,17 +162,14 @@
     $$('[data-qty]').forEach(e => { const n = G.qty(e.dataset.qty); const need = +e.dataset.need || 0; e.textContent = fmt(n); if (need) e.classList.toggle('bad', n < need); });
     $$('[data-mpct]').forEach(e => { const [s, a] = e.dataset.mpct.split('|'); const l = G.mLevel(s, a); const x = G.mXp(s, a); e.style.width = (l >= 99 ? 100 : pct(x - G.MXP[l], G.MXP[l + 1] - G.MXP[l])) + '%'; });
     $$('[data-mlvl]').forEach(e => { const [s, a] = e.dataset.mlvl.split('|'); e.textContent = G.mLevel(s, a); });
-    $$('[data-pool]').forEach(e => { e.style.width = G.pool(e.dataset.pool) + '%'; });
-    $$('[data-pooltxt]').forEach(e => { e.textContent = G.pool(e.dataset.pooltxt) + '%'; });
+    $$('[data-spts]').forEach(e => { const s = e.dataset.spts; e.style.width = pct(G.skillPts(s), R.skillMaxPts[s]) + '%'; });
+    $$('[data-sptstxt]').forEach(e => { const s = e.dataset.sptstxt; e.textContent = `${G.skillPts(s)} / ${R.skillMaxPts[s]}`; });
     $$('[data-skxp]').forEach(e => { const p = UI.skillProgress(e.dataset.skxp); e.style.width = p.pct + '%'; });
     $$('[data-sklbl]').forEach(e => { const p = UI.skillProgress(e.dataset.sklbl); e.textContent = `Level ${p.level}  ·  ${fmt(p.xp)} / ${fmt(p.next)} XP`; });
-    // action progress bars
     const A = S.active;
-    $$('[data-prog]').forEach(e => {
-      let p = 0;
-      if (A && A.type === 'skill' && e.dataset.prog === A.skill + '|' + A.action) { const a = G.action(A.skill, A.action); p = A.stun > 0 ? 0 : pct(A.progress, G.interval(a)); }
-      e.style.width = p + '%';
-    });
+    UI._progEls = $$('[data-prog]'); UI._atkEls = [$('[data-patk]'), $('[data-matk]')];
+    if (A && A.type === 'skill') { const a = G.action(A.skill, A.action); UI._iv = a ? G.interval(a) : 0; }
+    if (A && A.type === 'combat') { UI._ps = G.playerStats(); }
     $$('[data-stun]').forEach(e => { e.textContent = A && A.type === 'skill' && e.dataset.stun === A.skill + '|' + A.action && A.stun > 0 ? 'Stunned!' : ''; });
     $$('[data-hp]').forEach(e => { e.style.width = pct(S.hp, G.maxHp()) + '%'; });
     $$('[data-hptxt]').forEach(e => { e.textContent = `${fmt(S.hp)} / ${fmt(G.maxHp())}`; });
@@ -215,7 +227,7 @@
     if (UI._keepScroll) page.scrollTop = scroll;
     UI._keepScroll = false;
     if (focus) { const f = document.getElementById(focus); if (f) { f.focus(); try { f.setSelectionRange(caret, caret); } catch (e) { /* ignore */ } } }
-    UI.live();
+    UI.live(); UI.fast();
   };
   UI.refresh = function () { UI._keepScroll = true; UI.render(); };
   UI.go = function (p) {
@@ -320,11 +332,11 @@
   ACT.stop = () => { G.stop(); UI.refresh(); };
   ACT.cat = el => { UI.state.cat[UI.page] = el.dataset.cat; UI.refresh(); };
   ACT.sel = el => { UI.state.sel[UI.page] = el.dataset.id; UI.refresh(); };
-  ACT['mastery-modal'] = () => UI.masteryModal(R.skills[UI.page] && R.actions[UI.page] && R.actions[UI.page].length ? UI.page : UI.currentSkill());
+  ACT['mastery-modal'] = () => UI.masteryModal(R.skills[UI.page] ? UI.page : UI.currentSkill());
 
   // ============================================================= SKILL PAGES
   UI.skillHead = function (s) {
-    const hasM = R.actions[s.id] && R.actions[s.id].length && R.poolMilestones[s.id];
+    const hasM = !!R.skillAch[s.id];
     let slots = '';
     if (s.tool) {
       const t = G.S.tools[s.id];
@@ -342,7 +354,7 @@
       <div class="sh-title">${glyph(s.id, 40)}<div><div class="t">${esc(s.name)}</div><div class="d">${esc(s.desc || '')}</div></div></div>
       <div class="sh-bars">
         <div class="lbls"><span data-sklbl="${s.id}"></span></div>${bar(0, '', `title="Skill XP"`).replace('<i ', `<i data-skxp="${s.id}" `)}
-        ${hasM ? `<div class="lbls"><span>Mastery Pool</span><span data-pooltxt="${s.id}"></span></div><div class="bar gold"><i data-pool="${s.id}"></i></div>` : ''}
+        ${hasM ? `<div class="lbls sh-mastery" data-act="mastery-modal-s" data-skill="${s.id}"><span>Skill Mastery</span><span data-sptstxt="${s.id}"></span></div><div class="bar gold" data-act="mastery-modal-s" data-skill="${s.id}" style="cursor:pointer"><i data-spts="${s.id}"></i></div>` : ''}
       </div>
       <div class="sh-slots">${slots}${hasM ? `<button class="btn btn-sm btn-blue" data-act="mastery-modal-s" data-skill="${s.id}">Mastery</button>` : ''}</div>
     </div>`;
@@ -625,16 +637,27 @@
   // ------------------------------------------------------------- mastery modal
   UI.masteryModal = function (sk) {
     const s = R.skills[sk];
-    if (!R.actions[sk] || !R.actions[sk].length || !R.poolMilestones[sk]) { UI.toast({ kind: 'warn', text: 'This skill has no mastery. Open a skill page first.' }); return; }
-    const kind = R.milestones[s.kind] ? s.kind : 'produce', pool = G.pool(sk);
+    if (!s || !R.skillAch[sk]) { UI.toast({ kind: 'warn', text: 'Open a skill page first.' }); return; }
+    const S = G.S, pts = G.skillPts(sk), max = R.skillMaxPts[sk], acts = R.actions[sk] || [];
     let h = `<h2>${glyph(sk, 26)} ${esc(s.name)} Mastery</h2>
-      <div class="row"><b>Mastery pool ${pool}%</b><span class="spacer"></span><span class="muted">Average mastery across ${R.actions[sk].length} actions</span></div>${bar(pool, 'gold')}
-      <div class="io-title">Pool bonuses</div><div class="ms-list">${R.poolMilestones[sk].map(p => `<div class="ms-item ${pool >= p.pct ? 'got' : ''}"><span class="lv">${p.pct}%</span>${esc(p.label)}</div>`).join('')}</div>
-      <div class="io-title">Milestones for each action</div><div class="ms-list">${R.milestones[kind].map(m => `<div class="ms-item"><span class="lv">Level ${m.level}</span>${esc(m.label)}</div>`).join('')}</div>
-      <div class="io-title">Relic</div><div class="ms-item ${G.S.relics[sk] ? 'got' : ''}"><span class="lv">${G.S.relics[sk] ? 'Unlocked' : 'All 99'}</span><div><b>${esc(R.relics[sk].name)}</b><div class="muted">${esc(R.relics[sk].label)}</div></div></div>
+      <div class="row"><b>Skill mastery ${pts} / ${max}</b><span class="spacer"></span><span class="muted">Complete ${esc(s.name)} achievements to earn points</span></div>${bar(pct(pts, max), 'gold')}
+      <div class="io-title">Permanent buffs</div><div class="ms-list">${R.skillBuffs[sk].map(b => `<div class="ms-item ${pts >= b.pts ? 'got' : ''}"><span class="lv">${b.pts} pts</span>${esc(UI.modsText(b.mods))}</div>`).join('')}</div>
+      <div class="io-title">Achievements</div><div class="tier-list">`;
+    R.TIERS.forEach((t, ti) => {
+      const list = R.skillAch[sk].filter(a => a.tier === ti), got = list.filter(a => S.ach[a.id]).length;
+      h += `<div class="tier"><div class="tier-h" style="color:${t.color}"><b>${t.name}</b><span class="muted">${got} / ${list.length} · ${t.pts} pt${t.pts > 1 ? 's' : ''} each</span></div>
+        ${list.map(a => { const v = G.sachValue(a.check), done = !!S.ach[a.id]; return `<div class="sach ${done ? 'done' : ''}"><span class="ck">${done ? '&#10003;' : ''}</span><div style="flex:1;min-width:0">${esc(a.desc)}${done ? '' : `<div class="bar thin" style="margin-top:3px"><i style="width:${pct(v, a.check.n)}%;background:${t.color}"></i></div>`}</div><span class="muted sach-n">${done ? '' : (a.check.type === 'sPool' ? Math.min(v, a.check.n).toFixed(1) + '% / ' + a.check.n + '%' : fmt(Math.floor(Math.min(v, a.check.n))) + ' / ' + fmt(a.check.n))}</span></div>`; }).join('')}</div>`;
+    });
+    h += '</div>';
+    if (acts.length) {
+      const kind = R.milestones[s.kind] ? s.kind : 'produce';
+      h += `<div class="io-title">Action mastery</div><div class="row"><span>Mastery pool ${G.pool(sk)}%</span><span class="spacer"></span><span class="muted">Average mastery across ${acts.length} actions</span></div>${bar(G.pool(sk), 'thin gold')}
+      <div class="ms-list" style="margin-top:8px">${R.milestones[kind].map(m => `<div class="ms-item"><span class="lv">Level ${m.level}</span>${esc(m.label)}</div>`).join('')}</div>
+      <div class="io-title">Relic</div><div class="ms-item ${S.relics[sk] ? 'got' : ''}"><span class="lv">${S.relics[sk] ? 'Unlocked' : 'All 99'}</span><div><b>${esc(R.relics[sk].name)}</b><div class="muted">${esc(R.relics[sk].label)}</div></div></div>
       <div class="io-title">Actions</div><table class="plain"><tr><th>Action</th><th>Level</th><th>Mastery</th><th style="width:40%">Progress</th></tr>
-      ${R.actions[sk].map(a => { const l = G.mLevel(sk, a.id), x = G.mXp(sk, a.id); return `<tr class="${G.level(sk) < a.level ? 'dim' : ''}"><td>${esc(a.name)}</td><td>${a.level}</td><td>${l}</td><td>${bar(l >= 99 ? 100 : pct(x - G.MXP[l], G.MXP[l + 1] - G.MXP[l]), 'thin gold')}</td></tr>`; }).join('')}</table>
-      <div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`;
+      ${acts.map(a => { const l = G.mLevel(sk, a.id), x = G.mXp(sk, a.id); return `<tr class="${G.level(sk) < a.level ? 'dim' : ''}"><td>${esc(a.name)}</td><td>${a.level}</td><td>${l}</td><td>${bar(l >= 99 ? 100 : pct(x - G.MXP[l], G.MXP[l + 1] - G.MXP[l]), 'thin gold')}</td></tr>`; }).join('')}</table>`;
+    }
+    h += `<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`;
     UI.modal(h, 'wide');
   };
 })();

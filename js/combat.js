@@ -215,6 +215,8 @@
   function kill(A, m) {
     const S = G.S;
     S.stats.kills++; S.stats.killsBy[m.id] = (S.stats.killsBy[m.id] || 0) + 1;
+    const sty = G.playerStats().style; S.stats.killsStyle[sty] = (S.stats.killsStyle[sty] || 0) + 1;
+    if (m.level > S.stats.maxKill) S.stats.maxKill = m.level;
     if (G.offline) G.offline.kills++;
     const gm = 1 + (G.mod('gold:all') + G.mod('gold:combat')) / 100;
     if (!A.dungeon || m.boss) {

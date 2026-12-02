@@ -15,21 +15,24 @@ more with Shop upgrades) is simulated when you return.
 | Content | Count |
 | --- | --- |
 | Skills | 33 (8 gathering, 13 production, 12 combat and utility) |
-| Items | 1,615 |
-| Actions and recipes | 1,394 |
-| Monsters | 79, across 8 areas, 4 Slayer areas, 6 dungeons and 3 world bosses |
+| Items | 1,663 |
+| Actions and recipes | 1,428 |
+| Monsters | 154, across 24 combat areas, 8 Slayer areas, 6 dungeons and 3 world bosses |
 | Armour sets | 35 (13 metal, 8 leather, 8 robe, 6 boss sets) |
 | Permanent upgrades | 64 rooms, obstacles and ship parts, plus 99 Astrology bonuses |
-| Achievements | 327 |
+| Achievements | 1,126 (990 skill mastery achievements in 6 tiers, plus 136 general) |
 
 Systems:
 
 - One data-driven action engine for every skill except Farming and combat.
   Actions can have inputs, outputs, loot tables, success chance and stuns,
   critical successes, gold and rare drops.
-- Per-action mastery 1 to 99 with milestones at 10, 25, 50, 75 and 99, a
-  mastery pool per skill with bonuses at 10%, 25%, 50% and 95%, and a relic
-  for every skill when all its actions reach 99.
+- Skill mastery: every skill has 30 achievements in six tiers (Beginner,
+  Novice, Intermediate, Advanced, Expert, Elite) worth 1, 2, 3, 5, 8 and 12
+  points. Points fill the skill's mastery bar and unlock six permanent buffs.
+- Per-action mastery 1 to 99 with milestones at 10, 25, 50, 75 and 99, and a
+  relic for every skill when all its actions reach 99.
+- Thieving has 11 areas and Archaeology 16 dig sites in 3 regions.
 - Tool slots, a potion slot per skill, two companion slots (Summoning
   familiars and Necromancy thralls), three passive slots, set bonuses.
 - Farming plots that grow in real time.
@@ -53,7 +56,7 @@ js/data/production.js  Smithing, Crafting, Fletching, Runecrafting, Herblore, Co
                        Enchanting, Construction, Firemaking, Alchemy, Jewelcrafting, Leatherworking
 js/data/utility.js     combat skills, Prayer, Magic, Slayer, Thieving, Agility, Sailing, Necromancy
 js/data/combat.js      monsters, areas, dungeons, bosses, boss gear, Slayer shop
-js/data/meta.js        mastery milestones, pool bonuses, relics, shop, achievements
+js/data/meta.js        mastery milestones, skill mastery tiers and buffs, relics, shop, achievements
 js/engine.js           state, XP, modifiers, bank, action engine, farming, upgrades, save and offline
 js/combat.js           event-driven combat engine
 js/ui.js, js/pages.js  the interface

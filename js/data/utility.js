@@ -59,34 +59,73 @@
   // ------------------------------------------------------------- THIEVING
   SK = 'thieving';
   R.skill({ id: 'thieving', name: 'Thieving', group: 'Utility', kind: 'chance', layout: 'cards', bg: 'bg-town', verb: 'Pickpocket', noun: 'target',
-    desc: 'Pickpocket the folk of Velmor for coins, seeds, runes and stolen goods. Failing stuns you briefly.', cats: ['Brinwick', 'Saltmarsh', 'Velmor City', 'High Court'] });
+    desc: 'Pickpocket the folk of Velmor for coins, seeds, runes and stolen goods. Failing stuns you briefly.', cats: ['Brinwick Village', 'Mosswater Hamlet', 'Saltmarsh Docks', 'Hollowpine Camp', 'Velmor City', 'Cindercrag Mines', 'Bandit Hideout', 'Frostfjord Harbour', 'High Court', 'Shadow Market', 'Starfall Observatory'] });
   I('Coin Pouch', 'pouch', '#6a4a2a', null, 0, { cat: 'Openables', type: 'open', open: { gold: [20, 150] }, desc: 'Jingles nicely.' });
   I('Velvet Purse', 'pouch', '#6a2a5a', '#c9a24a', 0, { cat: 'Openables', type: 'open', open: { gold: [300, 1500] }, desc: 'A noble\'s purse.' });
   [['Silk Scarf', 'cloth', '#d6304a', 40], ['Forged Papers', 'scroll', '#e9d9b0', 80], ['Sealed Letter', 'scroll', '#c9a24a', 60], ['Signet Ring', 'ring', '#f2c443', 400], ['Guild Key', 'key', '#c9a24a', 250],
     ['Lockpick Set', 'key', '#8e98a3', 120], ['Pocket Watch', 'coin2', '#c9a24a', 600], ['Jewelled Brooch', 'amulet', '#d6304a', 1200], ['Ducal Seal', 'coin2', '#6a2a5a', 2500], ['Spellbook Page', 'scroll', '#8a5cf0', 1800]]
     .forEach(([n, ic, c, s]) => I(n, ic, c, null, s, { cat: 'Stolen Goods', desc: 'Stolen goods. Sell them or keep them for your collection.' }));
   const NPCS = [
-    ['Brinwick Farmhand', 1, 'Brinwick', '#7a8a3a', [1, 12], [['potato_seed', 3, 0.15], ['onion_seed', 2, 0.08], ['coin_pouch', 1, 0.01]]],
-    ['Fishwife', 5, 'Brinwick', '#3a6a8a', [3, 18], [['raw_reedfin', 2, 0.15], ['kelp', 2, 0.05], ['coin_pouch', 1, 0.02]]],
-    ['Drunken Sailor', 9, 'Saltmarsh', '#2a4a6a', [5, 25], [['rope', 1, 0.05], ['silk_scarf', 1, 0.03], ['coin_pouch', 1, 0.03]]],
-    ['Market Trader', 13, 'Brinwick', '#a0482a', [8, 35], [['cabbage_seed', 2, 0.1], ['tomato_seed', 2, 0.08], ['coin_pouch', 1, 0.05]]],
+    // Brinwick Village
+    ['Brinwick Farmhand', 1, 'Brinwick Village', '#7a8a3a', [1, 12], [['potato_seed', 3, 0.15], ['onion_seed', 2, 0.08], ['coin_pouch', 1, 0.01]]],
+    ['Fishwife', 5, 'Brinwick Village', '#3a6a8a', [3, 18], [['raw_reedfin', 2, 0.15], ['kelp', 2, 0.05], ['coin_pouch', 1, 0.02]]],
+    ['Village Miller', 7, 'Brinwick Village', '#d8ccb8', [4, 20], [['cabbage_seed', 2, 0.1], ['flax_seed', 2, 0.08], ['coin_pouch', 1, 0.02]]],
+    ['Market Trader', 13, 'Brinwick Village', '#a0482a', [8, 35], [['cabbage_seed', 2, 0.1], ['tomato_seed', 2, 0.08], ['coin_pouch', 1, 0.05]]],
+    ['Town Crier', 25, 'Brinwick Village', '#c9a24a', [12, 50], [['sealed_letter', 1, 0.08], ['forged_papers', 1, 0.02]]],
+    // Mosswater Hamlet
+    ['Peat Cutter', 4, 'Mosswater Hamlet', '#5a4a2a', [2, 14], [['mirewillow_log', 2, 0.1], ['marshwort_seed', 1, 0.05], ['coin_pouch', 1, 0.01]]],
+    ['Bog Herbalist', 11, 'Mosswater Hamlet', '#5a8a5a', [5, 26], [['brightleaf', 2, 0.12], ['marshwort', 2, 0.08], ['vial', 2, 0.1]]],
+    ['Eel Trapper', 15, 'Mosswater Hamlet', '#3a5a4a', [7, 30], [['raw_mire_eel', 2, 0.12], ['rope', 1, 0.05], ['coin_pouch', 1, 0.04]]],
+    ['Mire Smuggler', 19, 'Mosswater Hamlet', '#4a3a2a', [10, 40], [['forged_papers', 1, 0.04], ['silk_scarf', 1, 0.04], ['coin_pouch', 1, 0.06]]],
+    // Saltmarsh Docks
+    ['Drunken Sailor', 9, 'Saltmarsh Docks', '#2a4a6a', [5, 25], [['rope', 1, 0.05], ['silk_scarf', 1, 0.03], ['coin_pouch', 1, 0.03]]],
+    ['Saltmarsh Dockhand', 21, 'Saltmarsh Docks', '#3a5f8a', [10, 40], [['raw_moonpike', 2, 0.1], ['sunken_chest', 1, 0.003], ['sealed_letter', 1, 0.03]]],
+    ['Net Mender', 24, 'Saltmarsh Docks', '#6a8aa0', [11, 45], [['raw_saltmarsh_mackerel', 2, 0.12], ['rope', 2, 0.06], ['pearl', 1, 0.01]]],
+    ['Harbour Master', 36, 'Saltmarsh Docks', '#1d3f6a', [22, 85], [['sealed_letter', 1, 0.08], ['pirate_cache', 1, 0.004], ['coin_pouch', 1, 0.08]]],
+    ['Spice Trader', 63, 'Saltmarsh Docks', '#e0602a', [70, 240], [['sunspice', 2, 0.08], ['peppercorn', 3, 0.1], ['exotic_silk', 1, 0.02]]],
+    // Hollowpine Camp
+    ['Camp Woodcutter', 12, 'Hollowpine Camp', '#7a5a3a', [6, 28], [['thornpine_log', 2, 0.12], ['thornpine_seed', 1, 0.01], ['coin_pouch', 1, 0.03]]],
+    ['Fur Trapper', 18, 'Hollowpine Camp', '#8a6a4a', [9, 36], [['boar_hide', 1, 0.08], ['wolf_hide', 1, 0.05], ['feather', 6, 0.1]]],
+    ['Ranger Scout', 27, 'Hollowpine Camp', '#3a6a3a', [13, 55], [['feather', 10, 0.12], ['bowstring', 2, 0.08], ['lockpick_set', 1, 0.01]]],
+    ['Hermit Druid', 34, 'Hollowpine Camp', '#4a8a4a', [18, 70], [['nature_rune', 4, 0.1], ['thistlebloom_seed', 1, 0.04], ['emberroot_seed', 1, 0.02]]],
+    // Velmor City
     ['Apprentice Mage', 17, 'Velmor City', '#5a3a8a', [6, 30], [['air_rune', 10, 0.2], ['mind_rune', 10, 0.2], ['spellbook_page', 1, 0.002]]],
-    ['Saltmarsh Dockhand', 21, 'Saltmarsh', '#3a5f8a', [10, 40], [['raw_moonpike', 2, 0.1], ['sunken_chest', 1, 0.003], ['sealed_letter', 1, 0.03]]],
-    ['Town Crier', 25, 'Brinwick', '#c9a24a', [12, 50], [['sealed_letter', 1, 0.08], ['forged_papers', 1, 0.02]]],
-    ['Travelling Bard', 29, 'Brinwick', '#3fae4b', [15, 60], [['bowstring', 3, 0.1], ['silk_scarf', 1, 0.05], ['gem', 1, 0.01]]],
+    ['Travelling Bard', 29, 'Velmor City', '#3fae4b', [15, 60], [['bowstring', 3, 0.1], ['silk_scarf', 1, 0.05], ['gem', 1, 0.01]]],
     ['City Watchman', 33, 'Velmor City', '#4a5a6a', [20, 80], [['steel_dagger', 1, 0.01], ['lockpick_set', 1, 0.02], ['coin_pouch', 1, 0.06]]],
     ['Gem Merchant', 38, 'Velmor City', '#d6304a', [25, 90], [['gem', 1, 0.05], ['rough_sapphire', 1, 0.02]]],
     ['Guild Banker', 43, 'Velmor City', '#c9a24a', [40, 150], [['guild_key', 1, 0.02], ['gold_bar', 1, 0.04], ['velvet_purse', 1, 0.005]]],
     ['Temple Acolyte', 48, 'Velmor City', '#e9e2d0', [30, 110], [['bones', 3, 0.1], ['law_rune', 5, 0.08], ['big_bones', 1, 0.05]]],
-    ['Bandit Lieutenant', 53, 'Saltmarsh', '#5a3a2a', [50, 170], [['coin_pouch', 2, 0.1], ['duskiron_dagger', 1, 0.01], ['forged_papers', 1, 0.05]]],
+    // Cindercrag Mines
+    ['Tunnel Miner', 31, 'Cindercrag Mines', '#6a5a4a', [15, 60], [['iron_ore', 3, 0.12], ['coal', 3, 0.1], ['small_geode', 1, 0.01]]],
+    ['Mine Foreman', 41, 'Cindercrag Mines', '#8a6a3a', [30, 110], [['gold_ore', 2, 0.08], ['coin_pouch', 1, 0.08], ['sealed_letter', 1, 0.03]]],
+    ['Forge Smelter', 46, 'Cindercrag Mines', '#a0482a', [32, 120], [['iron_bar', 2, 0.1], ['steel_bar', 1, 0.06], ['coal', 4, 0.1]]],
+    ['Ember Prospector', 52, 'Cindercrag Mines', '#e0602a', [45, 160], [['cobalt_ore', 2, 0.1], ['large_geode', 1, 0.01], ['rough_ruby', 1, 0.02]]],
+    // Bandit Hideout
+    ['Bandit Lookout', 39, 'Bandit Hideout', '#6a4a3a', [25, 95], [['coin_pouch', 1, 0.08], ['lockpick_set', 1, 0.03], ['bronze_arrows', 15, 0.1]]],
+    ['Bandit Fence', 50, 'Bandit Hideout', '#5a4a5a', [40, 150], [['silk_scarf', 1, 0.08], ['pocket_watch', 1, 0.01], ['signet_ring', 1, 0.008]]],
+    ['Bandit Lieutenant', 53, 'Bandit Hideout', '#5a3a2a', [50, 170], [['coin_pouch', 2, 0.1], ['duskiron_dagger', 1, 0.01], ['forged_papers', 1, 0.05]]],
+    ['Bandit Queen', 61, 'Bandit Hideout', '#8a2a4a', [65, 230], [['velvet_purse', 1, 0.03], ['jewelled_brooch', 1, 0.006], ['gem', 1, 0.04]]],
+    // Frostfjord Harbour
+    ['Ice Fisher', 57, 'Frostfjord Harbour', '#9fd3e6', [50, 180], [['raw_frostcod', 2, 0.12], ['frostberry', 2, 0.06], ['coin_pouch', 1, 0.06]]],
+    ['Fjord Fur Trader', 64, 'Frostfjord Harbour', '#d8eef4', [70, 240], [['bear_hide', 1, 0.08], ['stag_hide', 1, 0.08], ['velvet_purse', 1, 0.01]]],
+    ['Rune Carver', 70, 'Frostfjord Harbour', '#6a8ad6', [80, 280], [['death_rune', 4, 0.1], ['blood_rune', 2, 0.05], ['spellbook_page', 1, 0.008]]],
+    ['Jarl\'s Steward', 76, 'Frostfjord Harbour', '#c8d8f0', [110, 360], [['silver_bar', 2, 0.08], ['velvet_purse', 1, 0.03], ['signet_ring', 1, 0.01]]],
+    // High Court
     ['Velmor Noble', 58, 'High Court', '#8a2a3a', [80, 260], [['signet_ring', 1, 0.02], ['velvet_purse', 1, 0.02], ['gem', 1, 0.04]]],
-    ['Spice Trader', 63, 'Saltmarsh', '#e0602a', [70, 240], [['sunspice', 2, 0.08], ['peppercorn', 3, 0.1], ['exotic_silk', 1, 0.02]]],
     ['Court Wizard', 68, 'High Court', '#3a3ad6', [90, 300], [['death_rune', 5, 0.1], ['blood_rune', 3, 0.05], ['spellbook_page', 1, 0.01]]],
     ['Royal Guard', 74, 'High Court', '#6a7686', [110, 360], [['velmorite_sword', 1, 0.005], ['pocket_watch', 1, 0.02]]],
-    ['Master Jeweller', 80, 'Velmor City', '#f2c443', [140, 420], [['cut_diamond', 1, 0.02], ['jewelled_brooch', 1, 0.01], ['platinum_bar', 1, 0.05]]],
     ['Grand Duke', 87, 'High Court', '#6a2a5a', [200, 600], [['ducal_seal', 1, 0.01], ['velvet_purse', 1, 0.05], ['gem', 1, 0.06]]],
     ['Arch-Magister', 95, 'High Court', '#8a5cf0', [250, 750], [['astral_rune', 8, 0.1], ['void_rune', 3, 0.05], ['spellbook_page', 1, 0.03]]],
-    ['Shadow Broker', 105, 'Velmor City', '#2a2232', [400, 1200], [['shadow_cloak', 1, 0.0005], ['ducal_seal', 1, 0.02], ['starstone', 0, 0]]],
+    // Shadow Market
+    ['Master Jeweller', 80, 'Shadow Market', '#f2c443', [140, 420], [['cut_diamond', 1, 0.02], ['jewelled_brooch', 1, 0.01], ['platinum_bar', 1, 0.05]]],
+    ['Black Market Dealer', 84, 'Shadow Market', '#3a3a4a', [160, 480], [['forged_papers', 2, 0.1], ['ducal_seal', 1, 0.008], ['exotic_silk', 1, 0.03]]],
+    ['Guild Assassin', 91, 'Shadow Market', '#2a2232', [200, 620], [['shadow_fang', 1, 0.02], ['death_rune', 8, 0.1], ['lockpick_set', 1, 0.05]]],
+    ['Smuggler King', 99, 'Shadow Market', '#4a2a2a', [280, 850], [['pirate_cache', 1, 0.01], ['leviathan_hoard', 1, 0.001], ['velvet_purse', 1, 0.06]]],
+    ['Shadow Broker', 105, 'Shadow Market', '#2a2232', [400, 1200], [['shadow_cloak', 1, 0.0005], ['ducal_seal', 1, 0.02], ['starstone', 0, 0]]],
+    // Starfall Observatory
+    ['Stargazer', 82, 'Starfall Observatory', '#8fb0ff', [150, 450], [['stardust', 4, 0.12], ['astral_rune', 4, 0.08], ['spellbook_page', 1, 0.01]]],
+    ['Celestial Archivist', 100, 'Starfall Observatory', '#c8d8ff', [300, 900], [['golden_stardust', 2, 0.08], ['celestial_rune', 3, 0.06], ['sealed_letter', 1, 0.05]]],
+    ['High Astronomer', 110, 'Starfall Observatory', '#f0e6ff', [450, 1400], [['celestial_shard', 1, 0.03], ['rough_starstone', 1, 0.01], ['velvet_purse', 1, 0.08]]],
   ];
   NPCS.forEach(([name, lvl, cat, c, gold, drops]) => R.action('thieving', { id: slug(name), name, cat, level: lvl, time: 3, success: 0.6, stun: 3000, gold,
     table: null, outputs: [], loot: drops.filter(d => d[1] > 0).map(d => ({ item: d[0], qty: d[1], chance: d[2] })), art: { type: 'npc', color: c },

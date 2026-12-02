@@ -102,15 +102,13 @@
         });
       }
       ar += '</div></div>';
-      return top + `<div class="combat-layout">${pl}${mo}${ar}</div>`;
+      return top + `<div class="combat-layout ${G.S.active && G.S.active.type === 'combat' ? 'fighting' : ''}">${pl}${mo}${ar}</div>`;
     },
     live() {
       const A = G.S.active; if (!A || A.type !== 'combat') return;
       const m = R.monsters[A.monster], ps = G.playerStats();
       const e1 = $('[data-mhp]'); if (e1) e1.style.width = pct(A.mHp, m.hp) + '%';
       const e2 = $('[data-mhptxt]'); if (e2) e2.textContent = A.mHp > 0 ? `${fmt(A.mHp)} / ${fmt(m.hp)}` : 'Respawning...';
-      const e3 = $('[data-patk]'); if (e3) e3.style.width = A.mHp > 0 ? pct(ps.interval - A.pT, ps.interval) + '%' : '0%';
-      const e4 = $('[data-matk]'); if (e4) e4.style.width = A.mHp > 0 ? pct(m.interval - A.mT, m.interval) + '%' : '0%';
       if (UI._lastMonster !== A.monster) { UI._lastMonster = A.monster; UI.refresh(); }
     },
   };
@@ -284,9 +282,21 @@
       const S = G.S, cats = Array.from(new Set(R.achievements.map(a => a.cat)));
       const done = R.achievements.filter(a => S.ach[a.id]);
       const pts = done.reduce((t, a) => t + a.pts, 0), tot = R.achievements.reduce((t, a) => t + a.pts, 0);
+      cats.unshift('Skill Mastery');
       const cur = UI.state.achCat && cats.includes(UI.state.achCat) ? UI.state.achCat : cats[0];
-      let h = `<h2 class="page-h">${glyph('achievements', 30)} Achievements <span class="muted" style="font-size:15px">${done.length} / ${R.achievements.length} · ${fmt(Math.round(pts))} / ${fmt(Math.round(tot))} points</span></h2>
-        <div class="tabs">${cats.map(c => { const l = R.achievements.filter(a => a.cat === c); return `<button class="${c === cur ? 'on' : ''}" data-act="achcat" data-c="${c}">${c}<span class="n">${l.filter(a => S.ach[a.id]).length}/${l.length}</span></button>`; }).join('')}</div><div class="panel">`;
+      const allSkill = Object.values(R.skillAch).flat();
+      let h = `<h2 class="page-h">${glyph('achievements', 30)} Achievements <span class="muted" style="font-size:15px">${G.achCount()} / ${G.achTotal()} · ${fmt(Math.round(pts))} / ${fmt(Math.round(tot))} points</span></h2>
+        <div class="tabs">${cats.map(c => { const l = c === 'Skill Mastery' ? allSkill : R.achievements.filter(a => a.cat === c); return `<button class="${c === cur ? 'on' : ''}" data-act="achcat" data-c="${c}">${c}<span class="n">${l.filter(a => S.ach[a.id]).length}/${l.length}</span></button>`; }).join('')}</div>`;
+      if (cur === 'Skill Mastery') {
+        h += `<p class="muted">Each skill has 30 achievements in six tiers, from Beginner to Elite. Harder tiers give more mastery points, and points unlock permanent buffs for that skill. Pick a skill to see its tiers.</p><div class="grid sm-grid">`;
+        R.skillList.forEach(sk => {
+          const p = G.skillPts(sk.id), mx = R.skillMaxPts[sk.id], nb = R.skillBuffs[sk.id].filter(b => p >= b.pts).length;
+          const tiers = R.TIERS.map((t, ti) => { const l = R.skillAch[sk.id].filter(a => a.tier === ti); const g = l.filter(a => S.ach[a.id]).length; return `<i style="background:${g === l.length ? t.color : '#3b3d45'}" title="${t.name} ${g}/${l.length}"></i>`; }).join('');
+          h += `<div class="panel sm-card" data-act="mastery-modal-s" data-skill="${sk.id}">${glyph(sk.id, 28)}<div style="flex:1;min-width:0"><div class="row"><b>${esc(sk.name)}</b><span class="spacer"></span><span class="muted">${p} / ${mx}</span></div>${bar(pct(p, mx), 'thin gold')}<div class="row" style="margin-top:4px"><span class="tier-pips">${tiers}</span><span class="spacer"></span><span class="muted" style="font-size:12px">${nb} / 6 buffs</span></div></div></div>`;
+        });
+        return h + '</div>';
+      }
+      h += '<div class="panel">';
       h += R.achievements.filter(a => a.cat === cur).sort((a, b) => (!!S.ach[b.id]) - (!!S.ach[a.id])).map(a => `<div class="ach-row ${S.ach[a.id] ? 'done' : ''}">${glyph(S.ach[a.id] ? 'achievements' : 'lock', 28)}<div><b>${esc(a.name)}</b><div class="muted">${esc(a.desc)}</div></div><span class="pts">${Math.round(a.pts)}</span></div>`).join('');
       return h + '</div>';
     },
@@ -300,11 +310,11 @@
       let h = `<h2 class="page-h">${glyph('completion', 30)} Completion</h2><div class="grid stat-grid">
         <div class="panel stat-card center"><div class="big-num">${G.completion()}%</div><div class="muted">Overall completion</div></div>
         <div class="panel stat-card"><div class="kv"><span>Total level</span><b>${G.totalLevel()} / ${R.skillList.length * 120}</b></div><div class="kv"><span>Skills at 99</span><b>${R.skillList.filter(s => G.level(s.id) >= 99).length} / ${R.skillList.length}</b></div>
-        <div class="kv"><span>Items found</span><b>${G.collectionPct()}%</b></div><div class="kv"><span>Achievements</span><b>${Object.keys(S.ach).length} / ${R.achievements.length}</b></div><div class="kv"><span>Relics</span><b>${Object.keys(S.relics).length} / ${Object.keys(R.relics).length}</b></div></div></div>
-        <div class="section-h">Skills</div><div class="panel" style="padding:10px 14px"><table class="plain"><tr><th>Skill</th><th>Level</th><th>Mastery pool</th><th>Actions</th><th class="r">Items</th></tr>`;
+        <div class="kv"><span>Items found</span><b>${G.collectionPct()}%</b></div><div class="kv"><span>Achievements</span><b>${G.achCount()} / ${G.achTotal()}</b></div><div class="kv"><span>Relics</span><b>${Object.keys(S.relics).length} / ${Object.keys(R.relics).length}</b></div></div></div>
+        <div class="section-h">Skills</div><div class="panel" style="padding:10px 14px"><table class="plain"><tr><th>Skill</th><th>Level</th><th>Skill mastery</th><th>Actions</th><th class="r">Items</th></tr>`;
       R.skillList.forEach(s => {
         const items = R.itemList.filter(i => i.skill === s.id);
-        h += `<tr><td><div class="row" style="cursor:pointer" data-act="go" data-page="${s.id}">${glyph(s.id, 20)}${esc(s.name)}</div></td><td>${G.level(s.id)}</td><td>${R.poolMilestones[s.id] ? G.pool(s.id) + '%' : '-'}</td><td>${(R.actions[s.id] || []).length}</td><td class="r">${items.filter(i => S.found[i.id]).length} / ${items.length}</td></tr>`;
+        h += `<tr><td><div class="row" style="cursor:pointer" data-act="go" data-page="${s.id}">${glyph(s.id, 20)}${esc(s.name)}</div></td><td>${G.level(s.id)}</td><td>${G.skillPts(s.id)} / ${R.skillMaxPts[s.id]}</td><td>${(R.actions[s.id] || []).length}</td><td class="r">${items.filter(i => S.found[i.id]).length} / ${items.length}</td></tr>`;
       });
       return h + '</table></div>';
     },
@@ -331,7 +341,7 @@
       return `<div class="panel guide"><h2 class="page-h">${glyph('guide', 30)} Guide</h2>
         <p>Velmor Idle is an idle game about mastering ${R.skillList.length} skills. Pick an action and it repeats on its own, even while you are away (up to ${Math.round(G.maxOfflineMs() / 3600000)} hours).</p>
         <h3>Skills</h3><p><b>Gathering</b> skills (Mining, Woodcutting, Fishing, Foraging, Hunting, Archaeology, Astrology, Farming) collect raw materials. <b>Production</b> skills turn them into bars, gear, food, potions, runes and more. <b>Utility</b> skills (Thieving, Agility, Sailing, Necromancy) earn gold, permanent upgrades and companions. <b>Combat</b> uses everything you make.</p>
-        <h3>Mastery</h3><p>Every action has its own mastery from 1 to 99, with milestones at 10, 25, 50, 75 and 99. The average across a skill fills its mastery pool, which gives skill-wide bonuses at 10%, 25%, 50% and 95%. Reach 99 mastery in every action of a skill to unlock its relic.</p>
+        <h3>Mastery</h3><p>Every skill has 30 achievements in six tiers: Beginner, Novice, Intermediate, Advanced, Expert and Elite. Each one adds mastery points to that skill's mastery bar, and harder tiers add more (1, 2, 3, 5, 8 and 12 points). Points unlock six permanent buffs for the skill. Every action also has its own mastery from 1 to 99, with milestones at 10, 25, 50, 75 and 99, and reaching 99 in every action of a skill unlocks its relic.</p>
         <h3>Tools, potions and companions</h3><p>Gathering skills have a tool slot (forge tools in Smithing). Each skill has a potion slot (brew potions in Herblore). Two companion slots hold familiars (Summoning) and thralls (Necromancy); a familiar helps only its own skill.</p>
         <h3>Farming</h3><p>Plots grow in real time. Compost prevents crop failure and raises yield.</p>
         <h3>Upgrades</h3><p>Construction rooms, Agility obstacles and Sailing ship parts are built once and give permanent bonuses. Astrology produces no items: studying a constellation earns insight and can discover its stars, and insight buys permanent bonuses for the skills that constellation watches. More discovered stars unlock stronger bonuses.</p>

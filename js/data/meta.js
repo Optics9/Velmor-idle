@@ -17,17 +17,69 @@
       { level: 50, mods: { rare: 25 }, label: '+25% rare drop chance' }, { level: 75, mods: { success: 5 }, label: '+5% more success chance' }, { level: 99, mods: { double: 10 }, label: '+10% chance to double loot' }],
   };
 
-  // ------------------------------------------------------------- mastery pool (average mastery across the skill)
-  const POOL = {
-    gather: [[10, 'xp', 3, '+3% skill XP'], [25, 'speed', 3, 'Skill 3% faster'], [50, 'double', 5, '+5% double items'], [95, 'rare', 50, '+50% rare drop chance']],
-    produce: [[10, 'xp', 3, '+3% skill XP'], [25, 'preserve', 3, '+3% preserve materials'], [50, 'double', 5, '+5% double output'], [95, 'speed', 5, 'Skill 5% faster']],
-    chance: [[10, 'xp', 3, '+3% skill XP'], [25, 'success', 3, '+3% success chance'], [50, 'gold', 10, '+10% gold'], [95, 'double', 8, '+8% double loot']],
+  // ------------------------------------------------------------- skill mastery: achievements in six tiers
+  // Every skill has five achievements in each tier. Harder tiers give more mastery points, and the
+  // points unlock permanent buffs for that skill. The action mastery pool is still tracked (it is one
+  // of the achievement ladders) but gives no bonus of its own.
+  R.TIERS = [{ name: 'Beginner', pts: 1, color: '#9aa0aa' }, { name: 'Novice', pts: 2, color: '#6fe07a' }, { name: 'Intermediate', pts: 3, color: '#58c4ff' },
+    { name: 'Advanced', pts: 5, color: '#c56cf0' }, { name: 'Expert', pts: 8, color: '#ff9a3a' }, { name: 'Elite', pts: 12, color: '#ffd76a' }];
+  R.skillAch = {}; R.skillBuffs = {}; R.skillMaxPts = {};
+  const BUFF_PTS = [10, 30, 60, 95, 125, 155];
+  const MELEE = { attack: ['combatAcc', 'accuracy'], strength: ['meleeDmg', 'melee damage'], defence: ['dr', 'damage reduction'] };
+  const BUFFS = {
+    gather: s => [{ ['xp:' + s]: 3 }, { ['speed:' + s]: 3 }, { ['double:' + s]: 5 }, { ['rare:' + s]: 50 }, { ['masteryXp:' + s]: 10 }, { ['xp:' + s]: 5, ['double:' + s]: 5 }],
+    produce: s => [{ ['xp:' + s]: 3 }, { ['preserve:' + s]: 3 }, { ['double:' + s]: 5 }, { ['speed:' + s]: 5 }, { ['masteryXp:' + s]: 10 }, { ['preserve:' + s]: 5, ['double:' + s]: 5 }],
+    chance: s => [{ ['xp:' + s]: 3 }, { ['success:' + s]: 3 }, { ['gold:' + s]: 10 }, { ['double:' + s]: 8 }, { ['masteryXp:' + s]: 10 }, { ['success:' + s]: 3, ['gold:' + s]: 15 }],
+    farming: () => [{ 'xp:farming': 3 }, { 'growth:farming': 5 }, { 'yield:farming': 5 }, { 'xp:farming': 5 }, { 'growth:farming': 5 }, { 'yield:farming': 10 }],
+    attack: () => [{ 'xp:attack': 3 }, { combatAcc: 2 }, { combatAcc: 2 }, { 'xp:attack': 5 }, { combatAcc: 3 }, { combatAcc: 5, meleeDmg: 2 }],
+    strength: () => [{ 'xp:strength': 3 }, { meleeDmg: 2 }, { meleeDmg: 2 }, { 'xp:strength': 5 }, { meleeDmg: 3 }, { meleeDmg: 5, lifesteal: 1 }],
+    defence: () => [{ 'xp:defence': 3 }, { dr: 1 }, { dr: 1 }, { 'xp:defence': 5 }, { dr: 2 }, { dr: 3, hpRegen: 10 }],
+    hitpoints: () => [{ 'xp:hitpoints': 3 }, { hpRegen: 10 }, { foodHeal: 5 }, { 'xp:hitpoints': 5 }, { hpRegen: 15 }, { foodHeal: 10, autoEat: 5 }],
+    ranged: () => [{ 'xp:ranged': 3 }, { rangedDmg: 2 }, { ammoSave: 5 }, { 'xp:ranged': 5 }, { rangedDmg: 3 }, { rangedDmg: 5, ammoSave: 10 }],
+    slayer: () => [{ 'xp:slayer': 3 }, { slayerCoins: 10 }, { slayerDmg: 2 }, { 'xp:slayer': 5 }, { slayerCoins: 15 }, { slayerDmg: 5, slayerCoins: 25 }],
   };
-  R.skillList.forEach(s => {
-    if (!R.actions[s.id] || !R.actions[s.id].length) return;
-    const kind = R.milestones[s.kind] ? s.kind : 'produce';
-    R.poolMilestones[s.id] = POOL[kind].map(([pct, key, v, label]) => ({ pct, mods: { [key + ':' + s.id]: v }, label }));
+  const totalMonsters = Object.keys(R.monsters).length, slayerMonsters = R.areas.filter(a => a.type === 'slayer').reduce((n, a) => n + a.monsters.length, 0);
+  const totalCrops = Object.values(R.farming.crops || {}).reduce((n, l) => n + l.length, 0);
+  R.skillList.forEach(sk => {
+    const s = sk.id, nm = sk.name, acts = R.actions[s] || [], n = acts.length;
+    const lad = [];
+    const L = (type, vals, desc, extra) => lad.push({ type, vals, desc, extra: extra || {} });
+    L('level', [10, 30, 50, 70, 90, 99], v => `Reach level ${v} ${nm}.`);
+    if (n) {
+      const d = [1, Math.ceil(n * 0.2), Math.ceil(n * 0.4), Math.ceil(n * 0.6), Math.ceil(n * 0.8), n].map((v, i, arr) => Math.max(v, i ? arr[i - 1] + (n > 5 ? 1 : 0) : 1));
+      L('sActions', [50, 500, 2500, 10000, 40000, 150000], v => `Complete ${v.toLocaleString()} ${nm} actions.`);
+      L('sMaxMastery', [10, 30, 50, 70, 90, 99], v => `Reach mastery ${v} in any ${nm} action.`);
+      L('sDistinct', d, v => v === n ? `Perform every ${nm} action (${n}).` : v === 1 ? `Perform your first ${nm} action.` : `Perform ${v} different ${nm} actions.`);
+      L('sPool', [0.5, 5, 15, 30, 60, 95], v => `Reach ${v}% ${nm} mastery pool (average mastery of every action).`);
+    } else if (s === 'farming') {
+      L('sActions', [3, 40, 200, 800, 3000, 10000], v => `Harvest ${v.toLocaleString()} crops.`);
+      L('crops', [1, 5, 12, 20, 30, totalCrops].map(v => Math.min(v, totalCrops)), v => `Harvest ${v} different crops.`);
+      L('cropsQty', [20, 400, 3000, 15000, 60000, 200000], v => `Gather ${v.toLocaleString()} produce from harvests.`);
+      L('sXp', [1000, 25000, 200000, 1000000, 4000000, 12000000], v => `Gain ${v.toLocaleString()} Farming XP.`);
+    } else if (s === 'slayer') {
+      L('slayerTasks', [1, 10, 40, 100, 250, 500], v => `Complete ${v} Slayer task${v > 1 ? 's' : ''}.`);
+      L('slayerKills', [10, 100, 500, 2000, 8000, 25000], v => `Defeat ${v.toLocaleString()} monsters in Slayer areas.`);
+      L('slayerDistinct', [1, 4, 8, 14, 20, slayerMonsters].map(v => Math.min(v, slayerMonsters)), v => `Defeat ${v} different Slayer-area monsters.`);
+      L('sXp', [1000, 25000, 200000, 1000000, 4000000, 12000000], v => `Gain ${v.toLocaleString()} Slayer XP.`);
+    } else {
+      const st = MELEE[s] ? 'melee' : s === 'ranged' ? 'ranged' : null;
+      L('styleKills', [25, 300, 2000, 10000, 40000, 120000], v => `Defeat ${v.toLocaleString()} monsters${st ? ' with ' + st : ''}.`, { style: st });
+      L('distinctKills', [3, 12, 30, 60, 100, totalMonsters].map(v => Math.min(v, totalMonsters)), v => `Defeat ${v} different monsters.`);
+      L('maxKill', [5, 25, 50, 75, 100, 115], v => `Defeat a monster of level ${v} or higher.`);
+      L('sXp', [1000, 25000, 200000, 1000000, 4000000, 12000000], v => `Gain ${v.toLocaleString()} ${nm} XP.`);
+    }
+    const list = [];
+    R.TIERS.forEach((t, ti) => lad.forEach((l, k) => {
+      const v = l.vals[ti];
+      list.push({ id: `${s}_t${ti}_${k}`, skill: s, tier: ti, pts: t.pts, name: `${t.name} ${nm} ${['I', 'II', 'III', 'IV', 'V'][k]}`, desc: l.desc(v), check: Object.assign({ type: l.type, skill: s, n: v }, l.extra) });
+    }));
+    R.skillAch[s] = list;
+    R.skillMaxPts[s] = list.reduce((a, x) => a + x.pts, 0);
+    const kind = BUFFS[s] ? s : n ? (R.milestones[sk.kind] ? sk.kind : 'produce') : 'produce';
+    R.skillBuffs[s] = BUFFS[kind](s).map((mods, i) => ({ pts: Math.min(BUFF_PTS[i], R.skillMaxPts[s]), mods }));
   });
+  // skills with per-action mastery (used by relics and the completion score)
+  R.masterySkills = R.skillList.filter(s => (R.actions[s.id] || []).length).map(s => s.id);
 
   // ------------------------------------------------------------- relics: every action at mastery 99
   const RELIC_NAMES = {
@@ -37,7 +89,7 @@
     firemaking: 'Undying Flame', alchemy: 'Grand Alembic', jewelcrafting: 'Facet of Perfection', leatherworking: 'Tanner\'s Legacy', thieving: 'Masterkey', agility: 'Windstep Sigil',
     sailing: 'Lodestar', necromancy: 'Crown of Whispers', prayer: 'Saint\'s Reliquary', magic: 'Archmage\'s Codex',
   };
-  for (const s in R.poolMilestones) {
+  for (const s of R.masterySkills) {
     R.relics[s] = { id: s + '_relic', name: RELIC_NAMES[s] || (R.skills[s].name + ' Relic'),
       mods: { ['xp:' + s]: 10, ['speed:' + s]: 5, ['double:' + s]: 10, 'xp:all': 1 }, label: `+10% ${R.skills[s].name} XP, 5% faster, +10% double, and +1% XP in every skill` };
   }
@@ -64,12 +116,9 @@
 
   // ------------------------------------------------------------- achievements (generated)
   const A = (id, name, desc, cat, check, pts) => R.achievements.push({ id, name, desc, cat, check, pts: pts || 10 });
-  R.skillList.forEach(s => {
-    [10, 25, 50, 75, 99, 120].forEach(l => A(`${s.id}_${l}`, `${s.name} ${l}`, `Reach level ${l} ${s.name}.`, 'Skills', { type: 'level', skill: s.id, level: l }, l >= 99 ? 50 : Math.ceil(l / 5)));
-  });
+  R.skillList.forEach(s => A(`${s.id}_120`, `${s.name} 120`, `Reach level 120 ${s.name}.`, 'Skills', { type: 'level', skill: s.id, level: 120 }, 60));
   [100, 250, 500, 1000, 1500, 2000, 2500, 3000, 3500, 3960].forEach(t => A('total_' + t, `Total Level ${t}`, `Reach a total level of ${t}.`, 'Skills', { type: 'total', level: t }, Math.ceil(t / 50)));
-  for (const s in R.poolMilestones) {
-    A(`${s}_mastery_50`, `${R.skills[s].name} Adept`, `Reach 50% ${R.skills[s].name} mastery pool.`, 'Mastery', { type: 'pool', skill: s, pct: 50 }, 20);
+  for (const s of R.masterySkills) {
     A(`${s}_relic`, `${R.skills[s].name} Relic`, `Unlock the ${R.relics[s].name}: every ${R.skills[s].name} action at mastery 99.`, 'Mastery', { type: 'relic', skill: s }, 100);
   }
   [1, 100, 1000, 10000, 100000].forEach(n => A('kills_' + n, `${n.toLocaleString()} Kills`, `Defeat ${n.toLocaleString()} monsters.`, 'Combat', { type: 'kills', n }, Math.ceil(Math.log10(n + 1) * 8)));

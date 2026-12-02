@@ -30,7 +30,7 @@
       active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, relics: {},
       farm: {}, ach: {}, prayerPts: 0, hp: 100,
       combat: { style: { melee: 'accurate', ranged: 'accurate', magic: 'standard' }, spell: 'air_bolt', food: null, autoEat: 30, prayers: [], slayerTask: null, lastArea: null },
-      stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {} },
+      stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, killsStyle: {}, maxKill: 0, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {}, crops: {}, cropsQty: 0 },
       settings: { toasts: true, page: 'woodcutting' },
     };
     R.skillList.forEach(s => { S.skills[s.id] = { xp: s.startLevel ? XP[s.startLevel] : 0 }; S.mastery[s.id] = {}; });
@@ -128,7 +128,7 @@
     for (const bid in S.astro) { const b = G.astroBonus(bid); if (b) t[b.mod] = (t[b.mod] || 0) + b.per * S.astro[bid]; }
     for (const id in S.shop) { const sh = R.shop.find(x => x.id === id); if (sh) addMods(t, sh.mods, S.shop[id]); }
     for (const s in S.relics) if (R.relics[s]) addMods(t, R.relics[s].mods);
-    for (const s in R.poolMilestones) { const p = G.pool(s); R.poolMilestones[s].forEach(pm => { if (p >= pm.pct) addMods(t, pm.mods); }); }
+    for (const s in R.skillBuffs) { const p = G.skillPts(s); R.skillBuffs[s].forEach(b => { if (p >= b.pts) addMods(t, b.mods); }); }
     G.modCache = t;
     return t;
   };
@@ -480,6 +480,8 @@
     if (!addItem(c.crop, q)) return { ok: false, msg: 'Bank full' };
     if (c.bonus) addItem(c.bonus.item, ri(c.bonus.qty[0], c.bonus.qty[1]));
     G.addXp('farming', c.xp * q / 3);
+    const st = G.S.stats, ps = st.perSkill.farming = st.perSkill.farming || { xp: 0, actions: 0 };
+    ps.actions++; st.crops[c.crop] = (st.crops[c.crop] || 0) + 1; st.cropsQty += q;
     G.useCharges('farming');
     G.emit('change'); return { ok: true, qty: q };
   };
@@ -576,20 +578,64 @@
     }
     return false;
   };
+  // skill mastery achievements (R.skillAch): every check compares one number against c.n
+  const slayerIds = () => G._slayerIds || (G._slayerIds = new Set(R.areas.filter(a => a.type === 'slayer').flatMap(a => a.monsters)));
+  G.sachValue = function (c) {
+    const S = G.S, st = S.stats, ps = st.perSkill[c.skill] || { xp: 0, actions: 0 };
+    switch (c.type) {
+      case 'level': return G.level(c.skill);
+      case 'sActions': return ps.actions;
+      case 'sXp': return ps.xp;
+      case 'sMaxMastery': { let m = 1; for (const id in S.mastery[c.skill]) m = Math.max(m, G.mLevel(c.skill, id)); return m; }
+      case 'sDistinct': return Object.keys(S.mastery[c.skill] || {}).filter(id => S.mastery[c.skill][id] > 0).length;
+      case 'sPool': return G.pool(c.skill);
+      case 'crops': return Object.keys(st.crops || {}).length;
+      case 'cropsQty': return st.cropsQty || 0;
+      case 'slayerTasks': return st.slayerTasks;
+      case 'slayerKills': { let n = 0; const ids = slayerIds(); for (const id in st.killsBy) if (ids.has(id)) n += st.killsBy[id]; return n; }
+      case 'slayerDistinct': { const ids = slayerIds(); return Object.keys(st.killsBy).filter(id => ids.has(id)).length; }
+      case 'styleKills': return c.style ? (st.killsStyle[c.style] || 0) : st.kills;
+      case 'distinctKills': return Object.keys(st.killsBy).length;
+      case 'maxKill': return st.maxKill || 0;
+    }
+    return 0;
+  };
+  G.skillPts = function (skill) {
+    let p = 0; for (const a of R.skillAch[skill] || []) if (G.S.ach[a.id]) p += a.pts;
+    return p;
+  };
+  G.achTotal = () => R.achievements.length + Object.values(R.skillAch).reduce((n, l) => n + l.length, 0);
+  G.achCount = () => R.achievements.filter(a => G.S.ach[a.id]).length + Object.values(R.skillAch).reduce((n, l) => n + l.filter(a => G.S.ach[a.id]).length, 0);
   G.checkAchievements = function () {
     for (const a of R.achievements) if (!G.S.ach[a.id] && G.achDone(a)) {
       G.S.ach[a.id] = Date.now();
       if (G.offline) (G.offline.ach = G.offline.ach || []).push(a.name);
       G.emit('toast', { kind: 'ach', text: `Achievement: ${a.name}`, sub: a.desc });
     }
+    for (const s in R.skillAch) {
+      let before = null;
+      for (const a of R.skillAch[s]) {
+        if (G.S.ach[a.id] || G.sachValue(a.check) < a.check.n) continue;
+        if (before === null) before = G.skillPts(s);
+        G.S.ach[a.id] = Date.now();
+        if (G.offline) (G.offline.ach = G.offline.ach || []).push(a.name);
+        G.emit('toast', { kind: 'ach', glyph: s, text: `${a.name} (+${a.pts} mastery)`, sub: a.desc });
+      }
+      if (before === null) continue;
+      const after = G.skillPts(s);
+      R.skillBuffs[s].forEach(b => {
+        if (before < b.pts && after >= b.pts) G.emit('toast', { kind: 'relic', glyph: s, text: `${R.skills[s].name} mastery buff unlocked`, sub: G.buffLabel(b.mods) });
+      });
+      G.dirty(); G.emit('mastery', s);
+    }
   };
+  G.buffLabel = mods => (window.UI && UI.modsText ? UI.modsText(mods) : Object.keys(mods).join(', '));
   G.collectionPct = () => Math.floor(Object.keys(G.S.found).filter(id => R.items[id]).length / R.itemList.length * 1000) / 10;
   G.completion = function () {
     const lv = R.skillList.reduce((a, s) => a + Math.min(99, G.level(s.id)), 0) / (R.skillList.length * 99);
-    const mastSkills = Object.keys(R.poolMilestones);
-    const ma = mastSkills.reduce((a, s) => a + G.pool(s), 0) / (mastSkills.length * 100);
+    const ma = R.skillList.reduce((a, s) => a + G.skillPts(s.id) / R.skillMaxPts[s.id], 0) / R.skillList.length;
     const it = G.collectionPct() / 100;
-    const ach = Object.keys(G.S.ach).length / R.achievements.length;
+    const ach = G.achCount() / G.achTotal();
     return Math.floor((lv * 0.35 + ma * 0.25 + it * 0.25 + ach * 0.15) * 1000) / 10;
   };
 
@@ -611,6 +657,7 @@
     SLOTS.forEach(s => { if (S.equip[s] === undefined) S.equip[s] = null; });
     for (const k in f.combat) if (S.combat[k] === undefined) S.combat[k] = f.combat[k];
     for (const k in f.stats) if (S.stats[k] === undefined) S.stats[k] = f.stats[k];
+    if (!S.stats.maxKill) for (const id in S.stats.killsBy) if (R.monsters[id]) S.stats.maxKill = Math.max(S.stats.maxKill, R.monsters[id].level);
     // drop unknown ids so content changes never break a save
     S.bankOrder = S.bankOrder.filter(id => R.items[id] && S.bank[id] > 0);
     for (const id in S.bank) if (!R.items[id] || !S.bankOrder.includes(id)) delete S.bank[id];

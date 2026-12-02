@@ -208,14 +208,17 @@
   SK = 'archaeology';
   const SITES = [['Brinwick Barrows', 'Barrow', 1, '#8a7a5a'], ['Mosswater Ruins', 'Mosswater', 10, '#5a8a5a'], ['Old Quarry', 'Quarry', 20, '#9a8a7a'], ['Ashen Battlefield', 'Ashen', 30, '#6a5a5a'],
     ['Saltmarsh Shipwreck', 'Shipwreck', 40, '#4a6a8a'], ['Cindercrag Forge', 'Forgefire', 50, '#a0482a'], ['Frostfjord Tomb', 'Frostfjord', 60, '#9fd3e6'], ['Sunken Palace', 'Palace', 70, '#3a8a8a'],
-    ['Hollow Throne Vault', 'Throne', 80, '#6a2a2a'], ['Starfall Crater', 'Starfall', 95, '#c56cf0']];
+    ['Hollow Throne Vault', 'Throne', 80, '#6a2a2a'], ['Starfall Crater', 'Starfall', 95, '#c56cf0'],
+    ['Thornwood Henge', 'Henge', 15, '#4a7a3a'], ['Sandspire Tombs', 'Sandspire', 45, '#d6a86a'], ['Highpeak Monastery', 'Monastery', 55, '#8a8f99'],
+    ['Dragonspine Lair', 'Dragonspine', 85, '#b0482a'], ['Twilight Shrine', 'Twilight', 90, '#6a4a9a'], ['Void Observatory', 'Void', 105, '#4a2a6a']].sort((x, y) => x[2] - y[2]);
+  const siteRegion = l => l < 40 ? 'Heartlands' : l < 80 ? 'Frontier' : 'Ancient Realms';
   const ARTS = [['Pottery Shard', 'shard', 40, 1], ['Old Coin', 'coin2', 30, 2], ['Arrowhead', 'arrowhead', 25, 2], ['Figurine', 'idol', 15, 5], ['Inscribed Tablet', 'tablet', 12, 6], ['Burial Mask', 'mask', 8, 10], ['Crown Fragment', 'crown', 5, 18], ['Sacred Relic', 'relic', 2, 40]];
   R.skill({ id: 'archaeology', name: 'Archaeology', group: 'Gathering', kind: 'gather', layout: 'cards', tool: 'trowel', bg: 'bg-cave', verb: 'Excavate', noun: 'dig site',
-    desc: 'Excavate ten dig sites for artefacts, fossils and relic fragments. Restore and sell them or feed them into Alchemy and Enchanting.', cats: ['Dig Sites'] });
+    desc: 'Excavate sixteen dig sites across Velmor for artefacts, fossils and relic fragments. Restore and sell them or feed them into Alchemy and Enchanting.', cats: ['Heartlands', 'Frontier', 'Ancient Realms'] });
   SITES.forEach(([site, pre, lvl, c]) => {
     const table = ARTS.map(([t, icon, w, v]) => ({ item: I(`${pre} ${t}`, icon, c, null, Math.round(v * (5 + lvl * 1.5)), { cat: 'Artefacts', site, desc: `Unearthed at ${site}.` }), qty: [1, 1], weight: w }));
     table.push({ item: 'relic_fragment', qty: [1, 2], weight: 18 });
-    R.action('archaeology', { id: slug(site), name: site, cat: 'Dig Sites', level: lvl, time: tm(lvl, 5, 0.05), table, art: { type: 'dig', color: c },
+    R.action('archaeology', { id: slug(site), name: site, cat: siteRegion(lvl), level: lvl, time: tm(lvl, 5, 0.05), table, art: { type: 'dig', color: c },
       rare: FOSSILS.map(f => ({ item: slug(f), chance: 1 / 400 })).concat([{ item: 'archaeologists_lens', chance: 1 / 20000 }, { item: 'lost_crown_of_velmor', chance: 1 / 250000 }]) });
   });
   I('Relic Fragment', 'shard', '#c9a24a', null, 15, { cat: 'Artefacts', desc: 'A sliver of something ancient. Enchanters and alchemists use these.' });

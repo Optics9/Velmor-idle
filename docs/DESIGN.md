@@ -67,7 +67,9 @@ Higher tiers of production need inputs from more skills (for example top-tier ro
   - gathering: double chance, speed, rare chance, more double chance, +1 item
   - production: preserve chance, speed, double output, more preserve, speed and double
   - chance-based: success, speed, rare chance, more success, double loot
-- **Mastery pool** per skill: average mastery level across actions. Pool milestones at 10%, 25%, 50% and 95% give skill-wide bonuses. All actions at 99 unlocks that skill's **relic** (a permanent passive).
+- **Skill mastery** (`R.skillAch`, `R.skillBuffs` in meta.js): each skill has 5 achievement ladders x 6 tiers = 30 achievements. Tier points are Beginner 1, Novice 2, Intermediate 3, Advanced 5, Expert 8, Elite 12 (155 per skill). Ladders for action skills: level, actions completed, best action mastery, distinct actions performed, mastery pool %. Combat skills use kills (by style), distinct monsters, strongest monster defeated and XP; Slayer uses tasks and Slayer-area kills; Farming uses harvests, distinct crops and produce. Points unlock six permanent buffs at 10, 30, 60, 95, 125 and 155. `G.sachValue(check)` returns the progress number for any ladder.
+- **Mastery pool** per skill: average mastery level across actions. It is now one of the achievement ladders and gives no bonus by itself. All actions at 99 unlocks that skill's **relic** (a permanent passive).
+- **Progress bars** for the running action and combat attack timers update every animation frame (`UI.fast`) with a CSS transform, so they fill smoothly.
 - **Success chance:** `base + (level - required) * 1%` plus modifiers, capped at 98%.
 - **Interval:** `time * (1 - speed modifiers)`, never below 25% of base.
 
