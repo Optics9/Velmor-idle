@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Velmor Idle</title>
+  <meta name="description" content="Velmor Idle - an idle RPG of gathering, crafting and combat in the realm of Velmor.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="logo" data-act="nav" data-page="guide" title="Velmor Idle">
+        <svg viewBox="0 0 64 64" width="46" height="46"><path d="M32 4 L56 12 C56 36 48 50 32 60 C16 50 8 36 8 12 Z" fill="#8a1f2a" stroke="#d9b44a" stroke-width="3"/><path d="M20 18 L32 46 L44 18" fill="none" stroke="#f2d27a" stroke-width="6" stroke-linejoin="round"/><circle cx="32" cy="14" r="3" fill="#f2d27a"/></svg>
+      </div>
+      <nav class="topnav" id="topnav-left"></nav>
+      <div id="current-skill"></div>
+      <nav class="topnav" id="topnav-right"></nav>
+      <div class="top-right">
+        <span id="clock"></span>
+        <button class="icon-btn" data-act="nav" data-page="settings" title="Settings">&#9776;</button>
+      </div>
+    </header>
+    <aside id="sidebar"></aside>
+    <main id="main"><div id="page"></div></main>
+    <footer id="bottombar"></footer>
+    <div id="toasts"></div>
+    <div id="modal-root"></div>
+    <div id="tooltip"></div>
+  </div>
+  <script src="js/icons.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
