@@ -15,12 +15,12 @@ more with Shop upgrades) is simulated when you return.
 | Content | Count |
 | --- | --- |
 | Skills | 33 (8 gathering, 13 production, 12 combat and utility) |
-| Items | 1,630 |
-| Actions and recipes | 1,391 |
+| Items | 1,615 |
+| Actions and recipes | 1,394 |
 | Monsters | 79, across 8 areas, 4 Slayer areas, 6 dungeons and 3 world bosses |
 | Armour sets | 35 (13 metal, 8 leather, 8 robe, 6 boss sets) |
-| Permanent upgrades | 64 rooms, obstacles and ship parts, plus 66 Astrology bonuses |
-| Achievements | 314 |
+| Permanent upgrades | 64 rooms, obstacles and ship parts, plus 99 Astrology bonuses |
+| Achievements | 327 |
 
 Systems:
 
@@ -33,6 +33,9 @@ Systems:
 - Tool slots, a potion slot per skill, two companion slots (Summoning
   familiars and Necromancy thralls), three passive slots, set bonuses.
 - Farming plots that grow in real time.
+- Astrology produces no items: studying a constellation earns insight and
+  discovers its 8 stars over time, and insight buys permanent bonuses for the
+  skills it watches. More stars unlock stronger bonuses.
 - Combat with melee, ranged (ammo) and magic (runes), a style triangle,
   prayers, food and auto eat, Slayer tasks and shop, dungeons and world bosses.
 - Collection log, achievements, completion tracking, statistics, a shop and

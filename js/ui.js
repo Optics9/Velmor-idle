@@ -47,7 +47,7 @@
       success: `+${v}% ${sn} success`, crit: `+${v}% ${sn} critical chance`, gold: `+${v}% ${sn} gold`, burn: `${v}% ${v < 0 ? 'less' : 'more'} burning`.replace('-', ''), yield: `+${v}% farming yield`, growth: `crops grow ${v}% faster`,
       freeRune: `unlimited ${s} runes`, masteryXp: `+${v}% ${sn} mastery XP`,
       meleeDmg: `+${v}% melee damage`, rangedDmg: `+${v}% ranged damage`, magicDmg: `+${v}% magic damage`, combatAcc: `+${v}% accuracy`, dr: `+${v}% damage reduction`, rdr: `+${v}% ranged damage reduction`,
-      mdr: `+${v}% magic damage reduction`, hpRegen: `+${v}% HP regeneration`, lifesteal: `${v}% lifesteal`, prayerSave: `${v}% chance to save prayer points`, ammoSave: `${v}% chance to save ammo`,
+      mdr: `+${v}% magic damage reduction`, hpRegen: `+${v}% HP regeneration`, lifesteal: `${v}% lifesteal`, prayerSave: `${v}% chance to save prayer points`, ammoSave: `${v}% chance to save ammo`, foodHeal: `+${v}% food healing`,
       slayerDmg: `+${v}% damage on Slayer task`, slayerCoins: `+${v}% Slayer coins`, bankSlots: `+${v} bank slots`, offlineHours: `+${v}h offline cap`,
     };
     return map[t] || `${k} ${v}`;
@@ -135,6 +135,7 @@
     const ready = Object.values(S.farm).filter(p => Date.now() >= p.planted + p.time).length;
     const fb = $('[data-badge="farming"]'); if (fb) fb.innerHTML = ready ? `<span class="badge green">${ready}</span>` : '';
     const top = k => $(`[data-top="${k}"]`);
+    $$('[data-insight]').forEach(e => { e.textContent = fmt(S.insight || 0); });
     top('bank').textContent = `${G.bankUsed()} / ${G.bankSlots()}`;
     top('gold').textContent = fmt(S.gold);
     top('completion').textContent = G.completion() + '%';
@@ -365,6 +366,12 @@
   // rewards summary for an action
   function rewards(a, small) {
     let h = '';
+    if (a.constellation) {
+      const n = G.S.stars[a.id] || 0, ch = G.starChance(a);
+      return `<div class="astro-rew"><span class="chip" data-tip="Insight per study">${glyph('astrology', 14)}+${a.insight || 1} insight</span>
+        <span class="chip" data-tip="Stars discovered">&#9733; ${n} / ${R.ASTRO_STARS}</span>
+        <span class="chip" data-tip="Chance the next study discovers a star">${n >= R.ASTRO_STARS ? 'Fully charted' : 'Next star ' + chanceTxt(ch)}</span></div>`;
+    }
     const sz = small ? { sm: true } : {};
     (a.outputs || []).forEach(o => { h += islot(o.item, o.qty, Object.assign({}, sz, { act: `` })); });
     if (a.table) {
@@ -383,6 +390,7 @@
   }
   UI.rewards = rewards; UI.rareRow = rareRow;
   function actionArt(a, sil, size) {
+    if (a.constellation) return Icons.art(Object.assign({}, a.art, { lit: G.S.stars[a.id] || 0 }), sil, size);
     if (a.art) return Icons.art(a.art, sil, size);
     const o = (a.outputs && a.outputs[0] && a.outputs[0].item) || (a.table && a.table[0].item);
     return o ? Icons.art({ type: 'item', item: o }, sil, size) : glyph(a.skill, size);
@@ -421,7 +429,7 @@
       } else {
         h += `<div class="panel tcard ${act ? 'active' : ''}"><div class="corner"><span class="chip">Lv ${a.level}</span></div>
           ${actionArt(a, false, 110).replace('class="ico"', 'class="ico big"')}<div class="nm">${esc(a.name)}</div><div class="chips">${chips}</div>
-          <div class="lbl">Rewards</div><div class="rew">${rewards(a)}</div>${rareRow(a)}${mast}<div class="stun" data-stun="${s.id}|${a.id}"></div>
+          <div class="lbl">${a.constellation ? 'Discovery' : 'Rewards'}</div><div class="rew">${rewards(a)}</div>${rareRow(a)}${mast}<div class="stun" data-stun="${s.id}|${a.id}"></div>
           <div class="bar thin green card-progress"><i data-prog="${s.id}|${a.id}"></i></div>
           <button class="btn ${act ? 'btn-red' : 'btn-green'}" data-act="toggle" data-skill="${s.id}" data-id="${a.id}">${act ? 'Stop' : esc(s.verb || 'Start')}</button></div>`;
       }
@@ -537,14 +545,21 @@
 
   // ------------------------------------------------------------- astrology
   UI.astrologyBody = function () {
-    let h = `<div class="section-h">${glyph('astrology', 20)}Constellation bonuses <span class="muted" style="font-size:12px;font-weight:400">Stardust ${fmt(G.qty('stardust'))} · Golden ${fmt(G.qty('golden_stardust'))}</span></div><div class="grid up-grid">`;
+    const S = G.S;
+    let h = `<div class="section-h">${glyph('astrology', 20)}Constellation bonuses <span class="muted" style="font-size:12px;font-weight:400">Insight <b class="astro-insight" data-insight></b> · discover stars to unlock stronger bonuses</span></div><div class="grid astro-grid">`;
+    let lockedShown = 0;
     R.astrology.forEach(c => {
       const locked = G.level('astrology') < c.level;
-      h += `<div class="panel astro-card"><div class="row"><b>${esc(c.name)}</b><span class="spacer"></span>${locked ? `<span class="orange">Level ${c.level}</span>` : ''}</div>`;
-      c.bonuses.forEach(b => {
-        const n = G.S.astro[b.id] || 0, cost = G.astroCost(b), k = Object.keys(cost)[0];
-        h += `<div class="astro-bonus"><div style="flex:1">${esc(modLabel(b.mod, b.per))}<div class="pips">${Array.from({ length: b.max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div></div>
-          ${n < b.max ? `<button class="btn btn-sm btn-blue" data-act="astro" data-id="${b.id}" ${locked ? 'disabled' : ''}>${fmt(cost[k])} ${k === 'stardust' ? '✦' : '★'}</button>` : '<span class="good">Max</span>'}</div>`;
+      if (locked && lockedShown++ >= 1) return;
+      const st = S.stars[c.id] || 0;
+      h += `<div class="panel astro-card ${locked ? 'locked' : ''}"><div class="astro-top">${Icons.art({ type: 'constellation', seed: R.actions.astrology.findIndex(a => a.id === c.id), lit: locked ? 0 : st }, locked, 56)}
+        <div style="flex:1;min-width:0"><b>${esc(c.name)}</b><div class="muted">${c.skills.map(k => esc(R.skills[k].name)).join(', ')}</div></div>
+        ${locked ? `<span class="orange">Level ${c.level}</span>` : `<span class="chip" data-tip="Stars discovered">&#9733; ${st} / ${R.ASTRO_STARS}</span>`}</div>`;
+      if (!locked) c.bonuses.forEach(b => {
+        const n = S.astro[b.id] || 0, cost = G.astroCost(b), need = st < b.stars;
+        h += `<div class="astro-bonus ${need ? 'dim' : ''}"><div style="flex:1">${esc(modLabel(b.mod, b.per))} <span class="muted">per rank</span><div class="pips">${Array.from({ length: b.max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div></div>
+          ${n >= b.max ? '<span class="good">Max</span>' : need ? `<span class="muted" style="font-size:12px">&#9733; ${b.stars} needed</span>`
+          : `<button class="btn btn-sm btn-blue" data-act="astro" data-id="${b.id}">${fmt(cost)} insight</button>`}</div>`;
       });
       h += '</div>';
     });

@@ -27,7 +27,7 @@
   function freshState() {
     const S = {
       v: 2, created: Date.now(), lastSave: Date.now(), gold: 0, bank: {}, bankOrder: [], skills: {}, mastery: {}, found: {},
-      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, shop: {}, relics: {},
+      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, relics: {},
       farm: {}, ach: {}, prayerPts: 0, hp: 100,
       combat: { style: { melee: 'accurate', ranged: 'accurate', magic: 'standard' }, spell: 'air_bolt', food: null, autoEat: 30, prayers: [], slayerTask: null, lastArea: null },
       stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {} },
@@ -402,6 +402,7 @@
       if (!addItem(id, q, { force: !!force, quiet: G.S.settings.toasts === false })) G.emit('toast', { kind: 'warn', text: `Bank full: lost ${R.items[id] ? R.items[id].name : id}` });
     }
     if (a.prayerPoints) S.prayerPts += a.prayerPoints;
+    if (a.constellation) G.study(a, dbl, rm);
     G.addXp(sk, crit ? xp * 1.5 : xp);
     G.addMastery(sk, a.id, a.masteryXp);
     G.useCharges(sk);
@@ -504,14 +505,35 @@
 
   // ------------------------------------------------------------- astrology
   G.astroBonus = function (bid) { for (const c of R.astrology) { const b = c.bonuses.find(x => x.id === bid); if (b) return b; } return null; };
-  G.astroCost = function (b) { const n = G.S.astro[b.id] || 0; const o = {}; for (const k in b.cost) o[k] = b.cost[k] * (n + 1); return o; };
+  G.astroCost = function (b) { return b.cost * ((G.S.astro[b.id] || 0) + 1); };
+  // chance that the next study of a constellation discovers a new star (the first is certain)
+  G.starChance = function (a, ctx) {
+    const n = G.S.stars[a.id] || 0;
+    if (n >= R.ASTRO_STARS) return 0;
+    if (n === 0) return 1;
+    return Math.min(1, G.rareMult(a, ctx || G.ctxMods(a.skill)) / (50 + 40 * n));
+  };
+  G.study = function (a, dbl, rm) {
+    const S = G.S;
+    const gain = (a.insight || 1) * (dbl || 1);
+    S.insight += gain;
+    if (G.offline) G.offline.insight = (G.offline.insight || 0) + gain;
+    const n = S.stars[a.id] || 0;
+    if (n < R.ASTRO_STARS && rnd() < (n === 0 ? 1 : Math.min(1, (rm || 1) / (50 + 40 * n)))) {
+      S.stars[a.id] = n + 1;
+      G.emit('discover', { con: a.id, stars: n + 1 });
+      G.emit('toast', { kind: 'level', glyph: 'astrology', text: `${a.name}: star ${n + 1} of ${R.ASTRO_STARS} discovered`, sub: n + 1 === R.ASTRO_STARS ? 'Constellation complete' : 'Astrology' });
+      if (G.offline) G.offline.stars = (G.offline.stars || 0) + 1;
+    }
+  };
   G.buyAstro = function (bid) {
     const b = G.astroBonus(bid); if (!b) return { ok: false };
     const n = G.S.astro[bid] || 0; if (n >= b.max) return { ok: false, msg: 'Maxed' };
     const con = R.astrology.find(c => c.bonuses.includes(b));
     if (G.level('astrology') < con.level) return { ok: false, msg: `Requires Astrology ${con.level}` };
-    const cost = G.astroCost(b); if (!G.hasInputs(cost)) return { ok: false, msg: 'Not enough stardust' };
-    for (const k in cost) G.removeItem(k, cost[k]);
+    if ((G.S.stars[con.id] || 0) < b.stars) return { ok: false, msg: `Discover ${b.stars} stars first` };
+    const cost = G.astroCost(b); if (G.S.insight < cost) return { ok: false, msg: 'Not enough insight' };
+    G.S.insight -= cost;
     G.S.astro[bid] = n + 1; G.dirty(); G.emit('change'); return { ok: true };
   };
 
@@ -542,6 +564,7 @@
       case 'total': return G.totalLevel() >= c.level;
       case 'pool': return G.pool(c.skill) >= c.pct;
       case 'relic': return !!S.relics[c.skill];
+      case 'stars': return (S.stars[c.con] || 0) >= R.ASTRO_STARS;
       case 'kills': return S.stats.kills >= c.n;
       case 'kill': return (S.stats.killsBy[c.monster] || 0) >= c.n;
       case 'dungeon': return (S.stats.dungeons[c.id] || 0) >= c.n;

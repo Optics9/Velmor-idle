@@ -334,7 +334,7 @@
         <h3>Mastery</h3><p>Every action has its own mastery from 1 to 99, with milestones at 10, 25, 50, 75 and 99. The average across a skill fills its mastery pool, which gives skill-wide bonuses at 10%, 25%, 50% and 95%. Reach 99 mastery in every action of a skill to unlock its relic.</p>
         <h3>Tools, potions and companions</h3><p>Gathering skills have a tool slot (forge tools in Smithing). Each skill has a potion slot (brew potions in Herblore). Two companion slots hold familiars (Summoning) and thralls (Necromancy); a familiar helps only its own skill.</p>
         <h3>Farming</h3><p>Plots grow in real time. Compost prevents crop failure and raises yield.</p>
-        <h3>Upgrades</h3><p>Construction rooms, Agility obstacles and Sailing ship parts are built once and give permanent bonuses. Astrology turns stardust into permanent bonuses for the skills each constellation watches.</p>
+        <h3>Upgrades</h3><p>Construction rooms, Agility obstacles and Sailing ship parts are built once and give permanent bonuses. Astrology produces no items: studying a constellation earns insight and can discover its stars, and insight buys permanent bonuses for the skills that constellation watches. More discovered stars unlock stronger bonuses.</p>
         <h3>Combat</h3><p>Melee beats ranged, ranged beats magic and magic beats melee: you deal 15% more damage and take 15% less from the weaker style. Ranged uses arrows or bolts and magic uses runes. Set food and auto eat before you fight. Prayers drain prayer points, which you get by burying bones. Slayer tasks give coins for the Slayer shop and unlock Slayer areas. Dungeons are chains of monsters ending in a boss with unique gear, set pieces and pets.</p>
         <h3>Rare items</h3><p>Every skill has rare drops shown as dark silhouettes until you find them. Chase items are the rarest of all. Track everything in the Collection Log.</p>
         <h3>Saving</h3><p>The game saves every 10 seconds in this browser. Use Settings to export a backup.</p></div>`;
@@ -374,6 +374,7 @@
     if (Object.keys(s.levels).length) h += `<div class="io-title">Levels gained</div><div class="center">${Object.entries(s.levels).map(([k, [a, b]]) => `<span class="chip" style="margin:2px">${glyph(k, 14)}${esc(R.skills[k].name)} ${a} → ${b}</span>`).join('')}</div>`;
     if (xp.length) h += `<div class="io-title">XP gained</div><div class="center">${xp.map(([k, v]) => `<span class="chip" style="margin:2px">${glyph(k, 14)}${esc(R.skills[k].name)} +${fmt(v)}</span>`).join('')}</div>`;
     if (s.kills) h += `<p class="center">Monsters killed: <b>${fmt(s.kills)}</b>${s.food ? ` · Food eaten: <b>${fmt(s.food)}</b>` : ''}</p>`;
+    if (s.insight || s.stars) h += `<p class="center">${glyph('astrology', 16)} +${fmt(s.insight || 0)} insight${s.stars ? ` · <b>${s.stars}</b> new star${s.stars > 1 ? 's' : ''} discovered` : ''}</p>`;
     if (s.gold) h += `<p class="center goldtxt">+${fmt(s.gold)} gold</p>`;
     if (items.length) h += `<div class="io-title">Items gained</div><div class="offline-items">${items.slice(0, 40).map(([k, n]) => islot(k, n)).join('')}</div>`;
     if (used.length) h += `<div class="io-title">Items used</div><div class="offline-items">${used.slice(0, 24).map(([k, n]) => islot(k, '-' + fmt(n))).join('')}</div>`;

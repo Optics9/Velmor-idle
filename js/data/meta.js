@@ -81,6 +81,7 @@
   [1, 10, 50, 200].forEach(n => A('slayer_tasks_' + n, `${n} Slayer Tasks`, `Complete ${n} Slayer tasks.`, 'Combat', { type: 'slayerTasks', n }, 10 + n / 4));
   [10, 25, 50, 75, 100].forEach(p => A('collection_' + p, `Collector ${p}%`, `Find ${p}% of all items.`, 'Collection', { type: 'collection', pct: p }, p));
   R.itemList.filter(i => i.chase).forEach(i => A('chase_' + i.id, `Found: ${i.name}`, `Obtain the ${i.name}.`, 'Collection', { type: 'item', item: i.id }, 50));
+  R.astrology.forEach(c => A('stars_' + c.id, `Charted: ${c.name}`, `Discover all ${R.ASTRO_STARS} stars of ${c.name}.`, 'Astrology', { type: 'stars', con: c.id }, 20));
   [1e4, 1e5, 1e6, 1e7, 1e8].forEach(g => A('gold_' + g, `${g.toLocaleString()} Gold`, `Earn ${g.toLocaleString()} gold in total.`, 'General', { type: 'gold', n: g }, Math.ceil(Math.log10(g) * 4)));
   [1e3, 1e4, 1e5, 1e6].forEach(n => A('actions_' + n, `${n.toLocaleString()} Actions`, `Complete ${n.toLocaleString()} skill actions.`, 'General', { type: 'actions', n }, Math.ceil(Math.log10(n) * 5)));
 

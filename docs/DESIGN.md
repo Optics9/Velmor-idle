@@ -24,7 +24,7 @@ Every non-combat skill except Farming runs on one generic **action engine**. A s
 Skill-specific behaviour is expressed as data, never as per-item code:
 
 - **Farming** uses plots that grow in real time (so offline growth is exact).
-- **Astrology** actions produce stardust; stardust buys permanent modifiers for linked skills.
+- **Astrology** produces no items. Each study gives insight (1 + floor(level/15), doubled by double chance) and may discover one of the constellation's 8 stars: the first study always does, then the chance is rareMult / (50 + 40 × stars found). Each linked skill has three bonuses of 5 ranks: XP (1 star), speed or a special combat bonus (3 stars), double chance or a second special (6 stars). Rank r costs base × r insight, base = (40 + 6 × level) × (1, 2, 3). Stardust is now a Mining resource (Starfall).
 - **Construction, Agility, Sailing** have one-time **upgrades** (rooms, obstacles, ship parts) that cost items and grant permanent modifiers.
 - **Summoning and Necromancy** make familiars and thralls that sit in companion slots and grant modifiers while they have charges.
 - **Herblore** potions sit in a per-skill potion slot and grant modifiers while they have charges.
@@ -36,7 +36,7 @@ Skill-specific behaviour is expressed as data, never as per-item code:
 
 | Producer | Consumers |
 | --- | --- |
-| Mining: ores, coal, stone, clay, sand, gems, essence, minerals | Smithing, Jewelcrafting, Crafting, Runecrafting, Construction, Alchemy |
+| Mining: ores, coal, stone, clay, sand, gems, essence, minerals, stardust (Starfall) | Smithing, Jewelcrafting, Crafting, Runecrafting, Construction, Alchemy |
 | Woodcutting: logs, bark, sap, tree seeds, nests | Firemaking, Fletching, Construction, Crafting (staves), Leatherworking (tannin), Alchemy, Farming |
 | Fishing: raw fish, pearls, shells, kelp | Cooking, Jewelcrafting, Herblore, Alchemy |
 | Farming: crops, herbs, fibres, fruit | Cooking, Herblore, Crafting |

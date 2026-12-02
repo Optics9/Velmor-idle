@@ -13,6 +13,7 @@
     G.on('levelup', d => UI.toast({ kind: 'level', glyph: d.skill, text: `${R.skills[d.skill].name} level ${d.level}!`, sub: 'Level up' }));
     G.on('rare', d => UI.toast({ kind: 'rare', item: d.item, text: `Rare drop: ${R.items[d.item] ? R.items[d.item].name : d.item}`, sub: 'Added to your collection log' }));
     G.on('stop', () => UI.refresh());
+    G.on('discover', () => { if (UI.page === 'astrology') UI.refresh(); });
     G.on('found', () => { if (UI.page === 'collection') UI.refresh(); });
     G.on('hit', h => {
       if (UI.page !== 'combat' && !(R.skills[UI.page] && R.skills[UI.page].page === 'combat')) return;

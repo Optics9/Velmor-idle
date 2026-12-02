@@ -749,14 +749,22 @@
       <path d="M60 20 L84 52" stroke="${sil ? SIL : '#6a4a2a'}" stroke-width="4"/><path d="M78 46 L90 52 L86 58 Z" fill="${sil ? SIL : '#b9c3cf'}"/>`, o.size || 110, '0 0 100 100');
   }
 
+  // o.lit: how many of the 8 stars are discovered (undefined = all). Undiscovered stars are faint.
   function constellation(o, sil) {
-    const r = seeded(o.seed || 0), pts = [];
-    for (let i = 0; i < 6; i++) pts.push([16 + r() * 68, 14 + r() * 64]);
-    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const r = seeded(o.seed || 0), pts = [], N = 8, lit = o.lit == null ? N : o.lit;
+    for (let i = 0; i < N; i++) pts.push([14 + r() * 72, 14 + r() * 68]);
+    const P = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    let lines = '';
+    for (let i = 1; i < N; i++) {
+      const on = i < lit;
+      lines += `<path d="M${P(pts[i - 1])} L${P(pts[i])}" stroke="${sil ? SIL : on ? '#8fb0ff' : '#3a4a8a'}" stroke-width="${on ? 1.6 : 1}" ${on || sil ? '' : 'stroke-dasharray="2 3"'} fill="none"/>`;
+    }
     return wrap(`<circle cx="50" cy="50" r="46" fill="${sil ? SIL : '#141a33'}" stroke="${sil ? SIL : '#3a4a8a'}" stroke-width="2"/>
-      ${sil ? '' : Array.from({ length: 18 }, () => `<circle cx="${(8 + r() * 84).toFixed(1)}" cy="${(8 + r() * 84).toFixed(1)}" r="${(0.6 + r()).toFixed(1)}" fill="#c8d8ff" opacity=".6"/>`).join('')}
-      <path d="${line}" stroke="${sil ? SIL : '#8fb0ff'}" stroke-width="1.6" fill="none"/>
-      ${pts.map(p => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="${sil ? SIL : '#fff6c8'}"/>`).join('')}`, o.size || 110, '0 0 100 100');
+      ${sil ? '' : Array.from({ length: 18 }, () => `<circle cx="${(8 + r() * 84).toFixed(1)}" cy="${(8 + r() * 84).toFixed(1)}" r="${(0.6 + r()).toFixed(1)}" fill="#c8d8ff" opacity=".5"/>`).join('')}
+      ${lines}
+      ${pts.map((p, i) => sil ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="${SIL}"/>`
+        : i < lit ? `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="5.5" fill="#fff6c8" opacity=".25"/><circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.2" fill="#fff6c8"/>`
+        : `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="none" stroke="#5a6aa8" stroke-width="1"/>`).join('')}`, o.size || 110, '0 0 100 100');
   }
 
   function course(o, sil) {

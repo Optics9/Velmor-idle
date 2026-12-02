@@ -223,28 +223,45 @@
   I('Lost Crown of Velmor', 'crown', '#ffd76a', '#d6304a', 0, { cat: 'Rare', rare: true, chase: true, equip: { slot: 'passive', mods: { 'xp:all': 3, 'gold:all': 5 } }, desc: 'Chase item. The crown of the first Velmor kings. Passive: +3% XP in every skill, +5% gold.' });
 
   // =============================================================== ASTROLOGY
+  // Stardust is mined from fallen-star craters (Astrology itself produces no items)
+  SK = 'mining';
+  R.skills.mining.cats.push('Starfall');
+  I('Stardust', 'stardust', '#c8d8ff', null, 6, { cat: 'Stardust', desc: 'Glittering dust from fallen stars. Used by Summoning, Crafting and Magic.' });
+  I('Golden Stardust', 'stardust', '#ffd76a', null, 45, { cat: 'Stardust', desc: 'Rare golden stardust. Used by Magic, Alchemy and Summoning.' });
+  I('Celestial Shard', 'crystal', '#f0e6ff', null, 220, { cat: 'Stardust', desc: 'A fragment of a fallen star. Used by Crafting and Summoning.' });
+  [['Stardust Crater', 25, 'stardust', '#8fb0ff'], ['Golden Crater', 60, 'golden_stardust', '#ffd76a'], ['Celestial Impact', 90, 'celestial_shard', '#f0e6ff']].forEach(([name, lvl, item, c]) =>
+    R.action('mining', { id: slug(name), name, cat: 'Starfall', level: lvl, time: tm(lvl, 4, 0.03), outputs: [{ item, qty: 1 }], art: { type: 'rock', color: c },
+      extra: item === 'stardust' ? [{ item: 'golden_stardust', chance: 0.02 }] : item === 'golden_stardust' ? [{ item: 'celestial_shard', chance: 0.01 }] : [], rare: geodes(lvl) }));
+
+  // =============================================================== ASTROLOGY
+  // No items: study constellations to discover their stars and earn insight, then spend insight on
+  // permanent bonuses for the skills each constellation watches over. More stars unlock stronger bonuses.
   SK = 'astrology';
   R.skill({ id: 'astrology', name: 'Astrology', group: 'Gathering', kind: 'gather', layout: 'cards', bg: 'bg-arcane', verb: 'Study', noun: 'constellation', page: 'astrology',
-    desc: 'Study constellations for stardust, then spend it on permanent bonuses for the skills each constellation watches over.', cats: ['Constellations'] });
+    desc: 'Study constellations to discover their stars and gain insight, then spend insight on permanent bonuses for the skills each constellation watches over.', cats: ['Constellations'] });
   const CONS = [['The Woodsman', 1, ['woodcutting', 'firemaking']], ['The Angler', 8, ['fishing', 'cooking']], ['The Delver', 15, ['mining', 'smithing']], ['The Huntress', 22, ['hunting', 'leatherworking']],
     ['The Scholar', 30, ['runecrafting', 'magic', 'enchanting']], ['The Herbalist', 38, ['herblore', 'foraging', 'farming']], ['The Artisan', 46, ['crafting', 'fletching', 'jewelcrafting']],
     ['The Rogue', 54, ['thieving', 'agility']], ['The Warrior', 62, ['attack', 'strength', 'defence']], ['The Archer', 70, ['ranged', 'hitpoints', 'slayer']],
     ['The Mystic', 78, ['prayer', 'necromancy', 'summoning']], ['The Navigator', 86, ['sailing', 'archaeology', 'construction']], ['The Alchemist', 94, ['alchemy', 'astrology']]];
-  I('Stardust', 'stardust', '#c8d8ff', null, 4, { cat: 'Stardust', desc: 'Spend it on Astrology bonuses.' });
-  I('Golden Stardust', 'stardust', '#ffd76a', null, 40, { cat: 'Stardust', desc: 'Rare stardust for the strongest Astrology bonuses.' });
-  I('Celestial Shard', 'crystal', '#f0e6ff', null, 200, { cat: 'Stardust', desc: 'Used by Enchanting and Summoning.' });
+  R.ASTRO_STARS = 8;
+  // second and third bonus per skill: [mod, per level, label]
+  const SPECIAL = {
+    attack: [['combatAcc', 1], ['meleeDmg', 1]], strength: [['meleeDmg', 1], ['lifesteal', 0.5]], defence: [['dr', 0.5], ['hpRegen', 5]], hitpoints: [['hpRegen', 5], ['foodHeal', 2]],
+    ranged: [['rangedDmg', 1], ['ammoSave', 2]], magic: [['magicDmg', 1], ['speed:magic', 1]], slayer: [['slayerDmg', 1], ['slayerCoins', 2]], prayer: [['prayerSave', 2], ['masteryXp:prayer', 2]],
+    farming: [['growth:farming', 2], ['yield:farming', 2]], astrology: [['speed:astrology', 1], ['masteryXp:astrology', 2]],
+  };
   CONS.forEach(([name, lvl, skills], i) => {
-    const chart = I(`Chart of ${name.replace('The ', '')}`, 'scroll', '#c8d8ff', null, 500, { cat: 'Star Charts', rare: true, equip: { slot: 'passive', mods: Object.fromEntries(skills.map(s => ['xp:' + s, 2])) }, desc: `A complete chart of ${name}. Passive: +2% XP to ${skills.join(', ')}.` });
-    R.action('astrology', { id: slug(name), name, cat: 'Constellations', level: lvl, time: tm(lvl, 3, 0.03), outputs: [{ item: 'stardust', qty: 1 }], art: { type: 'constellation', seed: i }, skills,
-      extra: [{ item: 'golden_stardust', chance: 0.02 }, { item: 'celestial_shard', chance: 0.004 }],
-      rare: [{ item: chart, chance: 1 / 3000 }, { item: 'celestial_compass', chance: 1 / 30000 }, { item: 'astral_pendant', chance: 1 / 40000 }] });
-    R.astrology.push({ id: slug(name), name, level: lvl, skills, bonuses: skills.flatMap(s => [
-      { id: slug(name) + ':xp:' + s, mod: 'xp:' + s, per: 1, max: 5, cost: { stardust: 40 + lvl * 4 }, label: `+1% ${s} XP` },
-      { id: slug(name) + ':speed:' + s, mod: 'speed:' + s, per: 1, max: 5, cost: { golden_stardust: 4 + Math.floor(lvl / 10) }, label: `${s} 1% faster` },
-    ]) });
+    const id = slug(name);
+    R.action('astrology', { id, name, cat: 'Constellations', level: lvl, time: tm(lvl, 3, 0.03), outputs: [], art: { type: 'constellation', seed: i }, skills, constellation: true, insight: 1 + Math.floor(lvl / 15) });
+    const bonuses = [];
+    skills.forEach(s => {
+      const sp = SPECIAL[s] || [['speed:' + s, 1], ['double:' + s, 1]];
+      [['xp:' + s, 1, 1]].concat(sp.map(([m, per], k) => [m, per, k === 0 ? 3 : 6])).forEach(([mod, per, stars], k) => {
+        bonuses.push({ id: `${id}:${mod}`, skill: s, mod, per, max: 5, stars, cost: Math.round((40 + lvl * 6) * (1 + k)) });
+      });
+    });
+    R.astrology.push({ id, name, level: lvl, skills, bonuses });
   });
-  I('Celestial Compass', 'compass', '#ffd76a', '#6ab0ff', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'speed:astrology': 5, 'speed:sailing': 3 } }, desc: 'Passive: Astrology 5% faster, Sailing 3% faster.' });
-  I('Astral Pendant', 'amulet', '#c8d8ff', '#c56cf0', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'xp:all': 2 } }, desc: 'Passive: +2% XP in every skill.' });
 
   // =============================================================== FARMING
   SK = 'farming';
