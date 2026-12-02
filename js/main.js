@@ -1,46 +1,54 @@
-/* Velmor Idle - boot and main loop. */
+/* Velmor Idle - boot: validate content, load the save, run offline progress, start the loop. */
 (function () {
   'use strict';
-  const G = window.Game, UI = window.UI;
 
   function boot() {
-    const had = G.load();
-    UI.bindEvents();
-    UI.bindGame();
-    UI.bindTooltip();
-    const st = G.state;
-    UI.ui.page = st.page || 'woodcutting';
-    const sk = window.Data.SKILL[UI.ui.page];
-    if (sk && sk.type !== 'soon') UI.ui.lastSkill = UI.ui.page;
-    UI.render();
-    if (had) G.processOffline();
-    else UI.toast('<div><div class="a">Welcome to Velmor</div><div class="b">Pick a skill on the left to begin.</div></div>', 'lvl', null, 6000);
-    UI.render();
+    const errors = R.validate();
+    if (errors.length) console.warn(`Content validation found ${errors.length} problem(s):\n` + errors.slice(0, 50).join('\n'));
+    const loaded = G.load();
+    UI.buildShell();
+    UI.bind();
 
-    let last = performance.now();
-    setInterval(() => {
-      const now = performance.now();
-      let dt = now - last;
+    G.on('toast', t => UI.toast(t));
+    G.on('levelup', d => UI.toast({ kind: 'level', glyph: d.skill, text: `${R.skills[d.skill].name} level ${d.level}!`, sub: 'Level up' }));
+    G.on('rare', d => UI.toast({ kind: 'rare', item: d.item, text: `Rare drop: ${R.items[d.item] ? R.items[d.item].name : d.item}`, sub: 'Added to your collection log' }));
+    G.on('stop', () => UI.refresh());
+    G.on('found', () => { if (UI.page === 'collection') UI.refresh(); });
+    G.on('hit', h => {
+      if (UI.page !== 'combat' && !(R.skills[UI.page] && R.skills[UI.page].page === 'combat')) return;
+      const box = document.getElementById('splat-m'); if (!box || h.who !== 'player') return;
+      const el = document.createElement('div'); el.className = 'splat'; el.style.color = h.dmg ? '#ff6b6b' : '#9aa0aa'; el.textContent = h.dmg ? h.dmg : 'Miss';
+      box.appendChild(el); setTimeout(() => el.remove(), 800);
+    });
+
+    const start = R.skills[G.S.settings.page] || UI.pages[G.S.settings.page] ? G.S.settings.page : 'woodcutting';
+    UI.page = start;
+    const sum = loaded ? G.offlineProgress() : null;
+    UI.render();
+    if (sum && (sum.actions || sum.kills || Object.keys(sum.items).length || sum.stopped)) UI.offlineModal(sum);
+    if (!loaded) UI.modal(`<h2>Welcome to Velmor</h2><p>Train ${R.skillList.length} skills, master every action and take on the monsters, dungeons and bosses of Velmor.</p>
+      <p>You start with a bronze pickaxe, hatchet and harpoon equipped, a bronze dagger in hand, some food and a few potato seeds. Pick something to do. Progress continues while you are away.</p>
+      <div class="foot"><button class="btn btn-green" data-act="modal-close">Start playing</button></div>`);
+
+    // main loop: simulate elapsed real time, so a throttled tab catches up exactly
+    let last = performance.now(), uiT = 0, saveT = 0, achT = 0;
+    function frame(now) {
+      const dt = Math.min(now - last, 6 * 3600000);
       last = now;
-      if (dt > 5000) {
-        // tab was asleep: catch up quietly in small steps
-        G.silent = true;
-        try {
-          const step = G.state.action && G.state.action.skill === 'combat' ? 100 : 1000;
-          while (dt > 0) { const d = Math.min(step, dt); G.tick(d); dt -= d; }
-        } finally { G.silent = false; }
-        UI.ui.dirty = true;
-      } else G.tick(dt);
-      G.state.lastTick = Date.now();
-    }, 50);
-
-    const draw = () => { UI.frame(); requestAnimationFrame(draw); };
-    requestAnimationFrame(draw);
-
-    UI.clock();
-    setInterval(UI.clock, 15000);
-    setInterval(() => G.save(), 10000);
-    window.addEventListener('beforeunload', () => G.save());
+      if (dt > 0) {
+        if (dt > 60000) { const s = G.simulate(dt); s.away = dt; s.capped = false; UI.render(); UI.offlineModal(s); }
+        else G.tick(dt);
+      }
+      uiT += dt; saveT += dt; achT += dt;
+      if (uiT >= 100) { uiT = 0; UI.live(); }
+      if (achT >= 5000) { achT = 0; G.checkAchievements(); }
+      if (saveT >= 10000) { saveT = 0; G.save(); }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    // background tabs pause animation frames; a timer keeps the game ticking
+    setInterval(() => { if (document.hidden) { const now = performance.now(); const dt = now - last; last = now; G.tick(dt); } }, 1000);
+    addEventListener('beforeunload', () => G.save());
     document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); });
   }
 

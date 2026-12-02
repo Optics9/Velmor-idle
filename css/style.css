@@ -429,3 +429,116 @@ table.io td.num { text-align: center; width: 54px; }
   .filterbar { gap: 8px; }
 }
 @media (min-width: 901px) { .menu-toggle { display: none !important; } }
+
+/* ============================================================= v2 additions */
+.skill-head { display: flex; align-items: center; gap: 14px; padding: 10px 14px; margin-bottom: 14px; flex-wrap: wrap; }
+.skill-head .sh-title { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.skill-head .sh-title .ico { width: 40px; height: 40px; }
+.skill-head .sh-title .t { font-size: 20px; font-weight: 700; }
+.skill-head .sh-title .d { font-size: 12px; color: var(--muted); max-width: 420px; }
+.skill-head .sh-bars { flex: 1; min-width: 220px; display: grid; gap: 6px; font-size: 12px; }
+.skill-head .sh-bars .lbls { display: flex; justify-content: space-between; color: #c9ccd2; }
+.skill-head .sh-slots { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.mini-slot { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); text-transform: uppercase; cursor: pointer; }
+.mini-slot .box { width: 44px; height: 44px; background: #1b1c20; border: 1px dashed #4a4c55; border-radius: 4px; display: grid; place-items: center; position: relative; }
+.mini-slot .box.filled { border-style: solid; border-color: #6a6e78; }
+.mini-slot .box .ico { width: 34px; height: 34px; }
+.mini-slot .box .q { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); background: #5a3a8a; font-size: 10px; padding: 0 4px; border-radius: 3px; line-height: 13px; white-space: nowrap; color: #fff; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin: 0 0 14px; }
+.tabs button { background: rgba(30,31,36,.95); border: 1px solid #111; color: #d6d9de; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.tabs button.on { background: var(--green); border-color: var(--green-hi); color: #fff; }
+.tabs button .n { font-size: 11px; color: #c9ccd2; margin-left: 4px; }
+.rare-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+.rare-row .islot { width: 30px; height: 30px; }
+.rare-row .islot .ico { width: 22px; height: 22px; }
+.islot.unfound .ico { filter: brightness(0); opacity: .75; }
+.rate-line { font-size: 11px; color: var(--muted); }
+.tcard .rew { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+.tcard .stun { color: var(--orange); font-size: 12px; }
+.card-progress { width: 100%; }
+.badge { display: inline-block; background: var(--red); color: #fff; border-radius: 8px; font-size: 10px; padding: 0 5px; line-height: 15px; }
+.badge.green { background: var(--green); }
+
+/* farming */
+.farm-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.plot { padding: 12px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.plot .soil { width: 100%; height: 110px; border-radius: 6px; background: linear-gradient(#5a3e22, #3a2814); display: grid; place-items: center; box-shadow: inset 0 0 0 3px #2a1c0c; }
+.plot .soil .ico { width: 80px; height: 80px; }
+.plot.locked .soil { background: #222; }
+.plot select { width: 100%; background: #2b2c32; color: var(--text); border: 1px solid #3b3d45; border-radius: 3px; padding: 5px; }
+.seg-btns { display: flex; gap: 4px; width: 100%; }
+.seg-btns button { flex: 1; font-size: 11px; padding: 4px; background: #2b2c32; border: 1px solid #3b3d45; color: #ddd; border-radius: 3px; cursor: pointer; }
+.seg-btns button.on { background: var(--green); border-color: var(--green-hi); }
+
+/* upgrades / astrology */
+.up-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); }
+.up-card { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.up-card .t { font-weight: 700; font-size: 15px; }
+.up-card .g { font-size: 11px; color: var(--gold); text-transform: uppercase; }
+.up-card .m { font-size: 12px; color: var(--green-text); }
+.up-card .costs { display: flex; flex-wrap: wrap; gap: 10px 6px; margin: 6px 0; }
+.up-card.done { opacity: .65; box-shadow: inset 0 0 0 1px var(--green-hi); }
+.astro-card { padding: 12px; }
+.astro-bonus { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid #2c2e34; font-size: 13px; }
+.astro-bonus .pips { display: flex; gap: 2px; }
+.astro-bonus .pips i { width: 8px; height: 8px; border-radius: 50%; background: #3b3d45; display: block; }
+.astro-bonus .pips i.on { background: #8fb0ff; }
+
+/* combat page */
+.combat-top { display: flex; gap: 12px; align-items: center; justify-content: center; margin-bottom: 12px; flex-wrap: wrap; }
+.slayer-box { padding: 10px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.prayer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; }
+.prayer { padding: 6px; background: #1b1c20; border: 1px solid #3b3d45; border-radius: 4px; cursor: pointer; font-size: 12px; text-align: center; }
+.prayer.on { border-color: var(--gold); background: #3a3220; }
+.prayer.locked { opacity: .4; cursor: default; }
+.drop-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.drop-table td { padding: 3px 4px; border-bottom: 1px solid #2c2e34; }
+.drop-table td .ico { width: 22px; height: 22px; }
+.drop-table td.r { text-align: right; color: #c9ccd2; }
+.area-col .tabs { justify-content: flex-start; }
+.dungeon-prog { display: flex; gap: 4px; margin: 6px 0; }
+.dungeon-prog i { flex: 1; height: 6px; border-radius: 3px; background: #3b3d45; display: block; }
+.dungeon-prog i.done { background: var(--green-hi); }
+.dungeon-prog i.cur { background: var(--gold); }
+select.inp, input.inp { background: #1b1c20; color: var(--text); border: 1px solid #3b3d45; border-radius: 4px; padding: 5px 8px; }
+
+/* equipment page */
+.equip-page { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 14px; align-items: start; }
+.paperdoll { display: grid; grid-template-columns: repeat(3, 60px); gap: 10px; justify-content: center; padding: 10px 0; }
+.paperdoll .eslot { width: 60px; height: 60px; }
+.paperdoll .eslot .ico { width: 46px; height: 46px; }
+.eslot.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.statbox { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13px; }
+.statbox span:nth-child(odd) { color: var(--muted); }
+.pick-grid { display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 10px 8px; padding: 10px 0; }
+.tools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tool-row { display: flex; gap: 8px; align-items: center; background: #1b1c20; border-radius: 4px; padding: 6px; font-size: 12px; cursor: pointer; }
+.tool-row .islot { width: 38px; height: 38px; }
+.tool-row .islot .ico { width: 30px; height: 30px; }
+
+/* collection / achievements */
+.coll-grid { display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 6px; }
+.coll-grid .islot { cursor: pointer; }
+.ach-row { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #2c2e34; font-size: 13px; }
+.ach-row .ico { width: 28px; height: 28px; }
+.ach-row.done { background: rgba(47,143,58,.12); }
+.ach-row .pts { margin-left: auto; color: var(--gold); font-weight: 600; }
+table.plain { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.plain th { text-align: left; color: var(--muted); font-weight: 400; padding: 4px 6px; border-bottom: 1px solid #3b3d45; }
+table.plain td { padding: 4px 6px; border-bottom: 1px solid #2c2e34; }
+table.plain td.r, table.plain th.r { text-align: right; }
+
+/* mastery modal */
+.ms-list { display: grid; gap: 4px; margin: 8px 0 14px; }
+.ms-item { display: flex; gap: 10px; font-size: 13px; padding: 4px 8px; background: #1b1c20; border-radius: 3px; }
+.ms-item .lv { width: 70px; color: var(--orange); font-weight: 600; }
+.ms-item.got .lv { color: var(--green-text); }
+.modal.wide { width: min(900px, 94vw); }
+
+@media (max-width: 900px) {
+  .equip-page { grid-template-columns: 1fr; }
+  .skill-head .sh-title .d { display: none; }
+}
+.rare-row { gap: 16px 6px; margin-top: 16px; }
+.rare-row .islot .pct { font-size: 9px; top: -12px; }
+@media (max-width: 900px) { #bottombar .lvlbar { display: none; } #bottombar { gap: 8px; } }

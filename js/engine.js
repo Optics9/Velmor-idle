@@ -1,501 +1,630 @@
-/* Velmor Idle - core engine: state, XP, bank, actions, save/load, offline progress. */
+/* Velmor Idle - core engine.
+ * State, XP and mastery, modifiers, bank, the generic action engine, farming, upgrades,
+ * astrology, shop, achievements, saving and offline progress.
+ * Every skill except Farming and combat runs through G.completeAction, driven only by data. */
 (function () {
   'use strict';
-  const D = window.Data;
-  const SAVE_KEY = 'velmor-idle-save-v1';
-  const OFFLINE_CAP_MS = 24 * 3600 * 1000;
 
-  // ------------------------------------------------------------------ XP curve
-  // Velmor's own curve: each level costs round(60 * 1.105^l + 8l) XP.
-  const XP_TABLE = [0, 0];
-  for (let l = 1; l < 120; l++) XP_TABLE[l + 1] = XP_TABLE[l] + Math.round(60 * Math.pow(1.105, l) + 8 * l);
-  const MAX_LEVEL = 99;
-  function xpForLevel(l) { return XP_TABLE[Math.min(l, 120)]; }
-  function levelForXp(xp) {
-    let l = 1;
-    while (l < MAX_LEVEL && xp >= XP_TABLE[l + 1]) l++;
-    return l;
-  }
-  // Mastery shares the skill curve; actions grant half their XP as mastery XP
-  function masteryLevel(xp) { return levelForXp(xp); }
-  function masteryXpFor(l) { return xpForLevel(l); }
+  const SAVE_KEY = 'velmor_idle_save_v2';
+  const MAX_LEVEL = 120, MASTERY_MAX = 99, BASE_BANK = 80, BASE_OFFLINE_H = 24;
+  const SLOTS = ['helmet', 'body', 'legs', 'gloves', 'boots', 'cape', 'amulet', 'ring', 'weapon', 'shield', 'ammo', 'passive1', 'passive2', 'passive3'];
 
-  // ------------------------------------------------------------------ events
-  const listeners = {};
-  function on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); }
-  function emit(ev, ...args) {
-    if (G.silent && ev !== 'offline') return;
-    (listeners[ev] || []).forEach(fn => fn(...args));
+  // ------------------------------------------------------------- XP tables
+  const XP = [0, 0];
+  for (let l = 1; l <= MAX_LEVEL; l++) XP[l + 1] = XP[l] + Math.round(60 * Math.pow(1.105, l) + 8 * l);
+  const MXP = XP.map(x => Math.round(x / 10));
+  function levelFrom(table, xp, max) {
+    let lo = 1, hi = max;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (xp >= table[mid]) lo = mid; else hi = mid - 1; }
+    return lo;
   }
 
-  // ------------------------------------------------------------------ state
-  function newState() {
-    const skills = {};
-    D.SKILLS.forEach(s => { skills[s.id] = { xp: s.startLevel ? xpForLevel(s.startLevel) : 0, mastery: {} }; });
-    return {
-      v: 1, created: Date.now(), lastTick: Date.now(),
-      gold: 100, bank: { trail_ration: 20 }, bankSlots: 48, bankOrder: ['trail_ration'],
-      discovered: { bronze_dagger: 1, trail_ration: 1 },
-      skills, tools: { axe: 0, pickaxe: 0, rod: 0 }, autoEat: 0,
-      equipment: { weapon: 'bronze_dagger' }, food: 'trail_ration', style: 'attack',
-      hp: 100,
-      action: null, // {skill, id, progress}
-      combat: null, // {area, monster, enemyHp, pt, et, respawn}
-      stun: 0, regen: 0,
-      stats: { time: 0, actions: {}, gold: 0, kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, eaten: 0, stolen: 0, failed: 0, crafted: 0, burned: 0 },
-      kills: {}, quests: {}, page: 'woodcutting',
+  const rnd = Math.random;
+  const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // ------------------------------------------------------------- state
+  function freshState() {
+    const S = {
+      v: 2, created: Date.now(), lastSave: Date.now(), gold: 0, bank: {}, bankOrder: [], skills: {}, mastery: {}, found: {},
+      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, shop: {}, relics: {},
+      farm: {}, ach: {}, prayerPts: 0, hp: 100,
+      combat: { style: { melee: 'accurate', ranged: 'accurate', magic: 'standard' }, spell: 'air_bolt', food: null, autoEat: 30, prayers: [], slayerTask: null, lastArea: null },
+      stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {} },
+      settings: { toasts: true, page: 'woodcutting' },
     };
+    R.skillList.forEach(s => { S.skills[s.id] = { xp: s.startLevel ? XP[s.startLevel] : 0 }; S.mastery[s.id] = {}; });
+    SLOTS.forEach(s => { S.equip[s] = null; });
+    S.hp = 10 * (R.skills.hitpoints.startLevel || 10);
+    // starter kit
+    [['reedfin', 10], ['potato_seed', 6], ['compost', 2]].forEach(([id, n]) => { if (R.items[id]) addItem(id, n, { S, quiet: true }); });
+    S.tools = { mining: 'bronze_pickaxe', woodcutting: 'bronze_hatchet', fishing: 'bronze_harpoon' };
+    S.equip.weapon = 'bronze_dagger'; S.combat.food = 'reedfin';
+    S.gold = 100;
+    return S;
   }
 
-  const G = { state: null, silent: false };
+  const G = window.G = {
+    S: null, XP, MXP, SLOTS, MAX_LEVEL, MASTERY_MAX, listeners: {}, offline: null, silent: false, modCache: null,
+    on(evt, fn) { (this.listeners[evt] = this.listeners[evt] || []).push(fn); },
+    emit(evt, data) { if (this.silent && evt !== 'stop') return; (this.listeners[evt] || []).forEach(f => f(data)); },
+    rnd, ri, clamp,
+  };
 
-  function S() { return G.state; }
-  function level(skill) { return levelForXp(S().skills[skill].xp); }
-  function maxHp() { return level('hitpoints') * 10; }
+  // ------------------------------------------------------------- levels and XP
+  G.level = s => levelFrom(XP, G.S.skills[s].xp, MAX_LEVEL);
+  G.xpFor = l => XP[l];
+  G.totalLevel = () => R.skillList.reduce((a, s) => a + G.level(s.id), 0);
+  G.addXp = function (skill, amt) {
+    if (!amt || !G.S.skills[skill]) return;
+    const before = G.level(skill);
+    amt = amt * (1 + (G.mod('xp:' + skill) + G.mod('xp:all')) / 100);
+    G.S.skills[skill].xp += amt;
+    const ps = G.S.stats.perSkill[skill] = G.S.stats.perSkill[skill] || { xp: 0, actions: 0 };
+    ps.xp += amt;
+    if (G.offline) G.offline.xp[skill] = (G.offline.xp[skill] || 0) + amt;
+    const after = G.level(skill);
+    if (after > before) { G.dirty(); G.emit('levelup', { skill, level: after }); }
+    return amt;
+  };
 
-  // ------------------------------------------------------------------ bank
-  function bankCount() { return Object.keys(S().bank).length; }
-  function qty(id) { return S().bank[id] || 0; }
-  function addItem(id, n) {
-    if (!n || !D.ITEMS[id]) return false;
-    const st = S();
-    if (!st.bank[id]) {
-      if (bankCount() >= st.bankSlots) { emit('bankfull', id); return false; }
-      st.bank[id] = 0;
-      if (!st.bankOrder.includes(id)) st.bankOrder.push(id);
-      if (!st.discovered[id]) { st.discovered[id] = 1; emit('discover', id); }
+  // ------------------------------------------------------------- mastery
+  G.mXp = (s, a) => (G.S.mastery[s] && G.S.mastery[s][a]) || 0;
+  G.mLevel = (s, a) => levelFrom(MXP, G.mXp(s, a), MASTERY_MAX);
+  G.addMastery = function (skill, actionId, amt) {
+    const m = G.S.mastery[skill];
+    const before = G.mLevel(skill, actionId);
+    m[actionId] = Math.min(MXP[MASTERY_MAX] + 1, (m[actionId] || 0) + amt * (1 + G.mod('masteryXp:' + skill) / 100));
+    const after = G.mLevel(skill, actionId);
+    if (after !== before) {
+      G.dirty();
+      const ms = (R.milestones[R.skills[skill].kind] || []).find(x => x.level === after);
+      if (ms) G.emit('toast', { kind: 'mastery', text: `Mastery ${after}: ${R.actionIndex[skill][actionId].name}`, sub: ms.label });
+      if (after === MASTERY_MAX) G.checkRelic(skill);
     }
-    st.bank[id] += n;
-    emit('loot', id, n);
-    return true;
-  }
-  function removeItem(id, n) {
-    const st = S();
-    if ((st.bank[id] || 0) < n) return false;
-    st.bank[id] -= n;
-    if (st.bank[id] <= 0) {
-      delete st.bank[id];
-      st.bankOrder = st.bankOrder.filter(x => x !== id);
-      if (st.food === id) st.food = null;
+  };
+  G.pool = function (skill) {
+    const acts = R.actions[skill]; if (!acts || !acts.length) return 0;
+    let sum = 0; for (const a of acts) sum += G.mLevel(skill, a.id) - 1;
+    return Math.floor(sum / (acts.length * (MASTERY_MAX - 1)) * 1000) / 10;
+  };
+  G.checkRelic = function (skill) {
+    if (G.S.relics[skill] || !R.relics[skill]) return;
+    if (R.actions[skill].every(a => G.mLevel(skill, a.id) >= MASTERY_MAX)) {
+      G.S.relics[skill] = Date.now(); G.dirty();
+      G.emit('toast', { kind: 'relic', text: `Relic unlocked: ${R.relics[skill].name}`, sub: R.relics[skill].label });
     }
-    emit('bank');
-    return true;
-  }
-  function addGold(n) { S().gold += n; S().stats.gold += Math.max(0, n); emit('gold', n); }
-  function sell(id, n) {
-    const it = D.ITEMS[id];
-    n = Math.min(n, qty(id));
-    if (n <= 0 || !it) return;
-    removeItem(id, n);
-    addGold(it.sell * n);
-  }
-  function randomGem() {
-    const total = D.GEMS.reduce((a, g) => a + g.w, 0);
-    let r = Math.random() * total;
-    for (const g of D.GEMS) { if ((r -= g.w) <= 0) return g.id; }
-    return D.GEMS[0].id;
-  }
-  function resolveDrop(id) { return id === 'gem' ? randomGem() : id; }
-  function rint(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
-
-  function openItem(id, n) {
-    const it = D.ITEMS[id];
-    if (!it || !it.open) return;
-    n = Math.min(n || 1, qty(id));
-    if (n <= 0) return;
-    removeItem(id, n);
-    let gold = 0; const got = {};
-    for (let i = 0; i < n; i++) {
-      if (it.open.gold) gold += rint(it.open.gold[0], it.open.gold[1]);
-      if (it.open.table) {
-        const tot = it.open.table.reduce((a, e) => a + e[2], 0);
-        let r = Math.random() * tot;
-        for (const e of it.open.table) { if ((r -= e[2]) <= 0) { got[e[0]] = (got[e[0]] || 0) + e[1]; break; } }
-      }
-    }
-    if (gold) addGold(gold);
-    for (const k in got) addItem(k, got[k]);
-    emit('opened', id, n, gold, got);
-  }
-
-  // ------------------------------------------------------------------ xp
-  function addXp(skill, amount) {
-    const sk = S().skills[skill];
-    const before = levelForXp(sk.xp);
-    sk.xp += amount;
-    const after = levelForXp(sk.xp);
-    if (after > before) {
-      emit('levelup', skill, after);
-      if (skill === 'hitpoints') S().hp += (after - before) * 10;
-    }
-    emit('xp', skill, amount);
-  }
-  function addMastery(skill, id, amount) {
-    const m = S().skills[skill].mastery;
-    const before = masteryLevel(m[id] || 0);
-    m[id] = (m[id] || 0) + amount;
-    const after = masteryLevel(m[id]);
-    if (after > before) emit('mastery', skill, id, after);
-  }
-  function mastery(skill, id) { return masteryLevel(S().skills[skill].mastery[id] || 0); }
-
-  // ------------------------------------------------------------------ action lookup
-  function findAction(skill, id) {
-    const sk = D.SKILL[skill];
-    if (!sk) return null;
-    if (sk.type === 'gather') return D.ACTIONS[skill].find(a => a.id === id);
-    if (sk.type === 'produce') return D.PRODUCE[skill].find(a => a.id === id);
-    if (sk.type === 'thieving') return D.THIEVING.find(a => a.id === id);
-    return null;
-  }
-  function toolBonus(skill) {
-    const sk = D.SKILL[skill];
-    if (!sk.tool) return 0;
-    return D.TOOL_TIERS[S().tools[sk.tool]].speed;
-  }
-  function interval(skill, a) {
-    const m = mastery(skill, a.id);
-    return a.time * 1000 * (1 - toolBonus(skill)) * (1 - m * 0.001);
-  }
-  function masteryBonus(skill, id) {
-    const m = mastery(skill, id), type = D.SKILL[skill].type;
-    const b = { speed: m * 0.1 };
-    if (type === 'gather') b.double = m * 0.2;
-    if (type === 'produce') b.preserve = m * 0.2;
-    if (type === 'thieving') { b.success = m * 0.1; b.double = m * 0.15; }
-    return b;
-  }
-  function thievingChance(t) {
-    const lv = level('thieving');
-    return Math.min(0.95, 0.6 + (lv - t.level) * 0.015 + mastery('thieving', t.id) * 0.001);
-  }
-  function burnChance(a) {
-    const lv = level('cooking');
-    return Math.max(0, 0.3 - (lv - a.level) * 0.015);
-  }
-  function canAfford(inputs, times) {
-    for (const k in inputs) if (qty(k) < inputs[k] * (times || 1)) return false;
-    return true;
-  }
-
-  // ------------------------------------------------------------------ start / stop
-  function stopAction(reason) {
-    const st = S();
-    if (!st.action) return;
-    st.action = null; st.combat = null;
-    emit('action', null, reason);
-  }
-  function startAction(skill, id) {
-    const st = S();
-    const a = findAction(skill, id);
-    if (!a) return false;
-    if (st.action && st.action.skill === skill && st.action.id === id) { stopAction(); return false; }
-    if (level(skill) < a.level) { emit('error', `Requires ${D.SKILL[skill].name} level ${a.level}`); return false; }
-    if (a.inputs && !canAfford(a.inputs)) { emit('error', 'You do not have the required materials.'); return false; }
-    st.combat = null;
-    st.action = { skill, id, progress: 0 };
-    emit('action', st.action);
-    return true;
-  }
-
-  // ------------------------------------------------------------------ completion of one action
-  function completeGather(skill, a) {
-    const st = S();
-    const mb = masteryBonus(skill, a.id);
-    let n = a.qty;
-    if (Math.random() * 100 < mb.double) n *= 2;
-    addItem(a.output, n);
-    (a.rare || []).forEach(r => {
-      if (Math.random() < r.chance) addItem(r.gem ? randomGem() : r.item, 1);
-    });
-    addXp(skill, a.xp);
-    addMastery(skill, a.id, a.xp * 0.5);
-    st.stats.actions[skill] = (st.stats.actions[skill] || 0) + 1;
-    return true;
-  }
-  function completeProduce(skill, a) {
-    const st = S();
-    if (!canAfford(a.inputs)) { stopAction('materials'); emit('error', `Out of materials for ${a.name}.`); return false; }
-    const mb = masteryBonus(skill, a.id);
-    if (!(Math.random() * 100 < mb.preserve)) for (const k in a.inputs) removeItem(k, a.inputs[k]);
-    else emit('preserve', a.id);
-    if (a.output) {
-      if (a.burn && Math.random() < burnChance(a)) addItem(a.burn, 1);
-      else { addItem(a.output, a.qty); st.stats.crafted++; }
-    } else st.stats.burned++;
-    (a.extra || []).forEach(e => { if (Math.random() < e.chance) addItem(e.item, 1); });
-    addXp(skill, a.xp);
-    addMastery(skill, a.id, a.xp * 0.5);
-    st.stats.actions[skill] = (st.stats.actions[skill] || 0) + 1;
-    if (!canAfford(a.inputs)) { stopAction('materials'); emit('error', `Out of materials for ${a.name}.`); return false; }
-    return true;
-  }
-  function completeThieving(t) {
-    const st = S();
-    st.stats.actions.thieving = (st.stats.actions.thieving || 0) + 1;
-    if (Math.random() < thievingChance(t)) {
-      const mb = masteryBonus('thieving', t.id);
-      let g = rint(t.gold[0], t.gold[1]);
-      if (Math.random() * 100 < mb.double) g *= 2;
-      addGold(g);
-      st.stats.stolen += g;
-      t.drops.forEach(d => { if (Math.random() < d[2]) addItem(resolveDrop(d[0]), d[1]); });
-      addXp('thieving', t.xp);
-      addMastery('thieving', t.id, t.xp * 0.5);
-      emit('steal', t, g);
-    } else {
-      st.stats.failed++;
-      st.stun = 3000;
-      const dmg = Math.min(st.hp - 1, Math.round(maxHp() * 0.05));
-      if (dmg > 0) st.hp -= dmg;
-      addXp('thieving', Math.round(t.xp * 0.1));
-      emit('stunned', t);
-    }
-    return true;
-  }
-
-  // ------------------------------------------------------------------ main tick
-  function tick(dt) {
-    const st = S();
-    st.stats.time += dt;
-    // natural regen: 1% max hp every 5s
-    st.regen += dt;
-    while (st.regen >= 5000) {
-      st.regen -= 5000;
-      if (st.hp < maxHp()) st.hp = Math.min(maxHp(), st.hp + Math.max(1, Math.round(maxHp() * 0.01)));
-    }
-    if (st.hp > maxHp()) st.hp = maxHp();
-    if (!st.action) return;
-    if (st.action.skill === 'combat') { window.Combat.tick(dt); return; }
-
-    const skill = st.action.skill;
-    const a = findAction(skill, st.action.id);
-    if (!a) { stopAction(); return; }
-    let left = dt;
-    if (st.stun > 0) {
-      const used = Math.min(st.stun, left);
-      st.stun -= used; left -= used;
-      if (left <= 0) return;
-    }
-    st.action.progress += left;
-    let guard = 0;
-    while (st.action && st.action.progress >= interval(skill, a) && guard++ < 100000) {
-      st.action.progress -= interval(skill, a);
-      const type = D.SKILL[skill].type;
-      if (type === 'gather') completeGather(skill, a);
-      else if (type === 'produce') { if (!completeProduce(skill, a)) break; }
-      else if (type === 'thieving') {
-        completeThieving(a);
-        if (st.stun > 0) {
-          // stun eats into the leftover progress
-          const used = Math.min(st.stun, st.action.progress);
-          st.stun -= used; st.action.progress -= used;
-        }
-      }
-    }
-  }
-
-  // ------------------------------------------------------------------ quests
-  function questStatus(q) {
-    const st = S();
-    const qs = st.quests[q.id] || {};
-    if (qs.done) return 'done';
-    return qs.started ? 'active' : 'available';
-  }
-  function questProgress(q) {
-    const st = S();
-    const r = q.req, out = [];
-    const qs = st.quests[q.id] || {};
-    if (r.deliver) for (const k in r.deliver) out.push({ label: D.ITEMS[k].name, have: Math.min(qty(k), r.deliver[k]), need: r.deliver[k], item: k });
-    if (r.kill) for (const k in r.kill) out.push({ label: 'Defeat ' + D.MONSTERS[k].name, have: Math.min((st.kills[k] || 0) - (qs.killBase ? qs.killBase[k] || 0 : 0), r.kill[k]), need: r.kill[k] });
-    if (r.level) for (const k in r.level) out.push({ label: D.SKILL[k].name + ' level', have: Math.min(level(k), r.level[k]), need: r.level[k] });
+  };
+  G.actionMastery = function (skill, actionId) {
+    // sums the per-action milestone keys reached
+    const out = { double: 0, preserve: 0, success: 0, rare: 0, speed: 0, extra: 0 };
+    const list = R.milestones[R.skills[skill].kind]; if (!list) return out;
+    const lvl = G.mLevel(skill, actionId);
+    for (const ms of list) if (lvl >= ms.level) for (const k in ms.mods) out[k] += ms.mods[k];
     return out;
-  }
-  function startQuest(id) {
-    const st = S(), q = D.QUESTS.find(x => x.id === id);
-    if (!q || st.quests[id]) return;
-    const killBase = {};
-    if (q.req.kill) for (const k in q.req.kill) killBase[k] = st.kills[k] || 0;
-    st.quests[id] = { started: true, killBase };
-    emit('quest', q, 'started');
-  }
-  function completeQuest(id) {
-    const st = S(), q = D.QUESTS.find(x => x.id === id);
-    if (!q || questStatus(q) !== 'active') return false;
-    if (!questProgress(q).every(p => p.have >= p.need)) return false;
-    if (q.req.deliver) for (const k in q.req.deliver) removeItem(k, q.req.deliver[k]);
-    st.quests[id].done = true;
-    const r = q.reward;
-    if (r.gold) addGold(r.gold);
-    if (r.xp) for (const k in r.xp) addXp(k, r.xp[k]);
-    if (r.items) for (const k in r.items) addItem(k, r.items[k]);
-    emit('quest', q, 'done');
-    return true;
-  }
+  };
 
-  // ------------------------------------------------------------------ equipment
-  function canEquip(id) {
-    const it = D.ITEMS[id];
-    if (!it || it.type !== 'equipment') return { ok: false, why: 'Not equipment' };
-    for (const k in (it.req || {})) if (level(k) < it.req[k]) return { ok: false, why: `Requires ${D.SKILL[k].name} ${it.req[k]}` };
+  // ------------------------------------------------------------- modifiers
+  G.dirty = () => { G.modCache = null; };
+  function addMods(t, mods, mult) { if (!mods) return; for (const k in mods) { const v = mods[k] * (mult || 1); if (v) t[k] = (t[k] || 0) + v; } }
+  G.equippedIds = function () {
+    const ids = [];
+    for (const s of SLOTS) if (G.S.equip[s] && s !== 'ammo') ids.push(G.S.equip[s]);
+    for (const k in G.S.tools) if (G.S.tools[k]) ids.push(G.S.tools[k]);
+    return ids;
+  };
+  G.activeSets = function () {
+    const ids = G.equippedIds(), on = [];
+    for (const k in R.sets) { const st = R.sets[k]; if (st.pieces.length && st.pieces.every(p => ids.includes(p))) on.push(st); }
+    return on;
+  };
+  G.mods = function () {
+    if (G.modCache) return G.modCache;
+    const t = {}, S = G.S;
+    G.equippedIds().forEach(id => { const it = R.items[id]; if (it && it.equip) addMods(t, it.equip.mods); });
+    if (S.equip.ammo && R.items[S.equip.ammo]) addMods(t, R.items[S.equip.ammo].equip.mods);
+    G.activeSets().forEach(st => addMods(t, st.mods));
+    for (const id in S.upgrades) if (R.upgradeIndex[id]) addMods(t, R.upgradeIndex[id].mods);
+    for (const bid in S.astro) { const b = G.astroBonus(bid); if (b) t[b.mod] = (t[b.mod] || 0) + b.per * S.astro[bid]; }
+    for (const id in S.shop) { const sh = R.shop.find(x => x.id === id); if (sh) addMods(t, sh.mods, S.shop[id]); }
+    for (const s in S.relics) if (R.relics[s]) addMods(t, R.relics[s].mods);
+    for (const s in R.poolMilestones) { const p = G.pool(s); R.poolMilestones[s].forEach(pm => { if (p >= pm.pct) addMods(t, pm.mods); }); }
+    G.modCache = t;
+    return t;
+  };
+  G.mod = k => G.mods()[k] || 0;
+  // contextual modifiers: potions and companions for one skill (or 'combat')
+  G.ctxMods = function (ctx) {
+    const t = {};
+    const p = G.S.potions[ctx]; if (p && R.items[p.id]) addMods(t, R.items[p.id].potion.mods);
+    const gp = G.S.potions.global; if (gp && R.items[gp.id]) addMods(t, R.items[gp.id].potion.mods);
+    G.S.companions.forEach(c => { if (c && R.items[c.id] && R.items[c.id].familiar.skill === ctx) addMods(t, R.items[c.id].familiar.mods); });
+    return t;
+  };
+  G.smod = function (type, skill, ctx) { // skill-scoped modifier total incl. ':all' and potions/companions
+    ctx = ctx || G.ctxMods(skill);
+    return G.mod(type + ':' + skill) + G.mod(type + ':all') + (ctx[type + ':' + skill] || 0) + (ctx[type + ':all'] || 0);
+  };
+  G.useCharges = function (ctx) {
+    const S = G.S;
+    [ctx, 'global'].forEach(k => {
+      const p = S.potions[k]; if (!p) return;
+      p.charges--;
+      if (p.charges <= 0) {
+        if (G.removeItem(p.id, 1)) { p.charges = G.potionCharges(p.id); G.emit('toast', { kind: 'info', text: `Drank another ${R.items[p.id].name}` }); }
+        else { delete S.potions[k]; G.emit('toast', { kind: 'warn', text: `Your ${R.items[p.id].name} ran out` }); }
+      }
+    });
+    S.companions.forEach((c, i) => {
+      if (!c) return; const it = R.items[c.id]; if (!it || it.familiar.skill !== ctx) return;
+      if (rnd() * 100 < G.mod('familiarSave')) return;
+      c.qty--;
+      const src = R.actionIndex.summoning[c.id] ? 'summoning' : R.actionIndex.necromancy[c.id] ? 'necromancy' : null;
+      if (src) G.addXp(src, Math.round(3 + R.actionIndex[src][c.id].level * 0.2));
+      if (c.qty <= 0) { S.companions[i] = null; G.emit('toast', { kind: 'warn', text: `${it.name} has no charges left` }); }
+    });
+  };
+  G.potionCharges = id => Math.round(R.items[id].potion.charges * (1 + G.mod('potionCharges') / 100));
+
+  // ------------------------------------------------------------- bank
+  G.bankSlots = () => BASE_BANK + G.mod('bankSlots');
+  G.qty = id => G.S.bank[id] || 0;
+  G.bankUsed = () => G.S.bankOrder.length;
+  function addItem(id, n, opt) {
+    opt = opt || {};
+    const S = opt.S || G.S;
+    if (!n || n <= 0) return 0;
+    if (id === 'gold') { G.addGold(n); return n; }
+    if (!R.items[id]) { console.warn('addItem unknown', id); return 0; }
+    n = Math.floor(n);
+    if (!S.bank[id]) {
+      if (!opt.force && S.bankOrder.length >= BASE_BANK + (G.S === S ? G.mod('bankSlots') : 0)) return 0;
+      S.bankOrder.push(id); S.bank[id] = 0;
+    }
+    S.bank[id] += n;
+    if (!S.found[id]) { S.found[id] = Date.now(); if (G.S === S) G.emit('found', id); }
+    S.stats.gained[id] = (S.stats.gained[id] || 0) + n;
+    if (G.offline && G.S === S) G.offline.items[id] = (G.offline.items[id] || 0) + n;
+    if (!opt.quiet && G.S === S) G.emit('toast', { kind: 'item', item: id, qty: n });
+    return n;
+  }
+  G.addItem = (id, n, opt) => addItem(id, n, opt);
+  G.removeItem = function (id, n) {
+    n = Math.floor(n);
+    if (n <= 0) return true;
+    const have = G.S.bank[id] || 0;
+    if (have < n) return false;
+    G.S.bank[id] = have - n;
+    if (G.offline) G.offline.used[id] = (G.offline.used[id] || 0) + n;
+    if (G.S.bank[id] === 0) { delete G.S.bank[id]; G.S.bankOrder = G.S.bankOrder.filter(x => x !== id); }
+    return true;
+  };
+  G.hasInputs = function (inputs, mult) {
+    if (!inputs) return true;
+    for (const k in inputs) if (G.qty(k) < inputs[k] * (mult || 1)) return false;
+    return true;
+  };
+  G.canFit = function (ids) { let need = 0; for (const id of ids) if (id !== 'gold' && !G.S.bank[id]) need++; return G.bankUsed() + need <= G.bankSlots(); };
+  G.addGold = function (n) {
+    n = Math.floor(n); if (n <= 0) return;
+    G.S.gold += n; G.S.stats.goldEarned += n;
+    if (G.offline) G.offline.gold = (G.offline.gold || 0) + n;
+  };
+  G.spendGold = n => { if (G.S.gold < n) return false; G.S.gold -= n; return true; };
+  G.sell = function (id, n) {
+    n = Math.min(n, G.qty(id)); if (n <= 0) return 0;
+    if (!G.removeItem(id, n)) return 0;
+    const g = (R.items[id].sell || 0) * n; G.S.gold += g;
+    G.emit('change'); return g;
+  };
+  G.bankValue = () => Object.keys(G.S.bank).reduce((a, id) => a + G.S.bank[id] * (R.items[id] ? R.items[id].sell : 0), 0);
+
+  // openables (chests, geodes, pouches)
+  G.open = function (id, n) {
+    const it = R.items[id]; if (!it || !it.open) return null;
+    n = Math.min(n || 1, G.qty(id)); if (n <= 0) return null;
+    const got = {};
+    let opened = 0;
+    for (let i = 0; i < n; i++) {
+      if (!G.removeItem(id, 1)) break;
+      opened++;
+      if (it.open.gold) { const g = ri(it.open.gold[0], it.open.gold[1]); G.addGold(g); got.gold = (got.gold || 0) + g; }
+      if (it.open.table) {
+        const e = weighted(it.open.table); const q = ri(e.qty[0], e.qty[1]);
+        const item = e.item === 'gem' ? randomGem(99) : e.item;
+        if (addItem(item, q, { quiet: true })) got[item] = (got[item] || 0) + q;
+      }
+    }
+    G.emit('change');
+    return { opened, got };
+  };
+  function weighted(table) {
+    let tot = 0; for (const e of table) tot += e.weight || 1;
+    let r = rnd() * tot; for (const e of table) { r -= e.weight || 1; if (r <= 0) return e; }
+    return table[table.length - 1];
+  }
+  function randomGem(lvl) {
+    const ok = R.GEMS.filter(g => g.level <= lvl + 5);
+    const table = ok.map((g, i) => ({ item: g.rough, weight: Math.pow(0.62, i) * 100 }));
+    return weighted(table).item;
+  }
+  G.weighted = weighted; G.randomGem = randomGem;
+
+  // ------------------------------------------------------------- equipment
+  G.meetsReq = function (it) {
+    const req = (it.equip && it.equip.req) || it.req || {};
+    for (const s in req) if (R.skills[s] && G.level(s) < req[s]) return { ok: false, skill: s, level: req[s] };
     return { ok: true };
-  }
-  function equip(id) {
-    const st = S(), it = D.ITEMS[id];
-    const c = canEquip(id);
-    if (!c.ok) { emit('error', c.why); return; }
-    if (!removeItem(id, 1)) return;
-    const prev = st.equipment[it.slot];
-    st.equipment[it.slot] = id;
-    if (prev) addItem(prev, 1);
-    if (it.twoHanded && st.equipment.shield) { addItem(st.equipment.shield, 1); delete st.equipment.shield; }
-    if (it.slot === 'shield' && st.equipment.weapon && D.ITEMS[st.equipment.weapon].twoHanded) { addItem(st.equipment.weapon, 1); delete st.equipment.weapon; }
-    emit('equip');
-  }
-  function unequip(slot) {
-    const st = S();
-    const id = st.equipment[slot];
-    if (!id) return;
-    if (!st.bank[id] && bankCount() >= st.bankSlots) { emit('error', 'Bank is full.'); return; }
-    delete st.equipment[slot];
-    addItem(id, 1);
-    emit('equip');
-  }
-  function gearStats() {
-    const st = S();
-    const s = { acc: 0, str: 0, def: 0, speed: 2400 };
-    for (const slot in st.equipment) {
-      const it = D.ITEMS[st.equipment[slot]];
-      if (!it) continue;
-      for (const k in it.stats) s[k] += it.stats[k];
-      if (slot === 'weapon' && it.speed) s.speed = it.speed;
-    }
+  };
+  G.slotFor = function (it) {
+    const s = it.equip.slot;
+    if (s === 'passive') { for (const p of ['passive1', 'passive2', 'passive3']) if (!G.S.equip[p]) return p; return 'passive1'; }
     return s;
-  }
-
-  // ------------------------------------------------------------------ shop
-  function buyTool(kind) {
-    const st = S(), t = st.tools[kind] + 1, tier = D.TOOL_TIERS[t];
-    if (!tier) return;
-    const sk = D.TOOLS[kind].skill;
-    if (level(sk) < tier.level) { emit('error', `Requires ${D.SKILL[sk].name} level ${tier.level}`); return; }
-    if (st.gold < tier.cost) { emit('error', 'Not enough gold.'); return; }
-    st.gold -= tier.cost; st.tools[kind] = t;
-    emit('bought', `${tier.name} ${D.TOOLS[kind].name}`);
-  }
-  function bankSlotCost() { const n = (S().bankSlots - 48) / 8; return Math.round(800 * Math.pow(1.45, n)); }
-  function buyBankSlots() {
-    const st = S(), c = bankSlotCost();
-    if (st.gold < c) { emit('error', 'Not enough gold.'); return; }
-    st.gold -= c; st.bankSlots += 8;
-    emit('bought', '+8 Bank Slots');
-  }
-  function buyAutoEat() {
-    const st = S(), t = D.AUTO_EAT[st.autoEat + 1];
-    if (!t) return;
-    if (st.gold < t.cost) { emit('error', 'Not enough gold.'); return; }
-    st.gold -= t.cost; st.autoEat++;
-    emit('bought', t.name);
-  }
-  function buyGood(item, cost, n) {
-    const st = S();
-    n = n || 1;
-    if (st.gold < cost * n) { emit('error', 'Not enough gold.'); return; }
-    if (!st.bank[item] && bankCount() >= st.bankSlots) { emit('error', 'Bank is full.'); return; }
-    st.gold -= cost * n;
-    addItem(item, n);
-  }
-
-  // ------------------------------------------------------------------ food
-  function eat() {
-    const st = S();
-    const id = st.food;
-    if (!id || !qty(id)) return false;
-    const it = D.ITEMS[id];
-    if (st.hp >= maxHp()) return false;
-    removeItem(id, 1);
-    st.hp = Math.min(maxHp(), st.hp + it.heal);
-    st.stats.eaten++;
-    emit('eat', id);
-    return true;
-  }
-
-  // ------------------------------------------------------------------ save / load
-  function save() {
-    try {
-      S().lastTick = Date.now();
-      localStorage.setItem(SAVE_KEY, JSON.stringify(S()));
-      return true;
-    } catch (e) { return false; }
-  }
-  function migrate(st) {
-    const fresh = newState();
-    for (const k in fresh) if (st[k] === undefined) st[k] = fresh[k];
-    for (const k in fresh.stats) if (st.stats[k] === undefined) st.stats[k] = fresh.stats[k];
-    D.SKILLS.forEach(s => { if (!st.skills[s.id]) st.skills[s.id] = fresh.skills[s.id]; });
-    for (const k in st.bank) if (!D.ITEMS[k]) delete st.bank[k];
-    st.bankOrder = (st.bankOrder || []).filter(k => st.bank[k] !== undefined);
-    for (const k in st.bank) if (!st.bankOrder.includes(k)) st.bankOrder.push(k);
-    return st;
-  }
-  function load() {
-    let raw = null;
-    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { /* storage blocked */ }
-    if (raw) {
-      try { G.state = migrate(JSON.parse(raw)); return true; } catch (e) { /* corrupt save */ }
+  };
+  G.equip = function (id, slotOverride) {
+    const it = R.items[id]; if (!it || !it.equip || G.qty(id) < 1) return { ok: false, msg: 'Not in bank' };
+    const r = G.meetsReq(it); if (!r.ok) return { ok: false, msg: `Requires ${R.skills[r.skill].name} ${r.level}` };
+    const S = G.S;
+    if (it.equip.slot === 'tool') {
+      const sk = it.equip.skill;
+      if (S.tools[sk]) G.unequipTool(sk);
+      G.removeItem(id, 1); S.tools[sk] = id;
+    } else if (it.equip.slot === 'ammo') {
+      S.equip.ammo = id; // ammo is used from the bank
+    } else {
+      const slot = slotOverride || G.slotFor(it);
+      if (it.equip.slot === 'passive' && ['passive1', 'passive2', 'passive3'].some(p => S.equip[p] === id)) return { ok: false, msg: 'Already equipped' };
+      if (S.equip[slot] && !G.unequip(slot)) return { ok: false, msg: 'Bank is full' };
+      if (slot === 'weapon' && it.equip.twoHanded && S.equip.shield && !G.unequip('shield')) return { ok: false, msg: 'Bank is full' };
+      if (slot === 'shield' && S.equip.weapon && R.items[S.equip.weapon].equip.twoHanded && !G.unequip('weapon')) return { ok: false, msg: 'Bank is full' };
+      G.removeItem(id, 1); S.equip[slot] = id;
     }
-    G.state = newState();
+    G.dirty(); G.emit('change');
+    return { ok: true };
+  };
+  G.unequip = function (slot) {
+    const S = G.S, id = S.equip[slot]; if (!id) return true;
+    if (slot !== 'ammo' && !addItem(id, 1, { quiet: true })) return false;
+    S.equip[slot] = null; G.dirty(); G.emit('change'); return true;
+  };
+  G.unequipTool = function (sk) {
+    const id = G.S.tools[sk]; if (!id) return true;
+    if (!addItem(id, 1, { quiet: true })) return false;
+    delete G.S.tools[sk]; G.dirty(); G.emit('change'); return true;
+  };
+  G.usePotion = function (id) {
+    const it = R.items[id]; if (!it || !it.potion || !G.removeItem(id, 1)) return false;
+    const k = it.potion.skill;
+    G.S.potions[k] = { id, charges: G.potionCharges(id) };
+    G.emit('change'); return true;
+  };
+  G.equipCompanion = function (id, i) {
+    const it = R.items[id]; if (!it || !it.familiar) return false;
+    const n = G.qty(id); if (!n) return false;
+    const S = G.S, other = S.companions[1 - i];
+    if (other && other.id === id) i = 1 - i;
+    const cur = S.companions[i];
+    if (cur && cur.id !== id && !addItem(cur.id, cur.qty, { quiet: true })) return false;
+    G.removeItem(id, n);
+    S.companions[i] = { id, qty: (cur && cur.id === id ? cur.qty : 0) + n };
+    G.emit('change'); return true;
+  };
+  G.unequipCompanion = function (i) {
+    const c = G.S.companions[i]; if (!c) return true;
+    if (!addItem(c.id, c.qty, { quiet: true })) return false;
+    G.S.companions[i] = null; G.emit('change'); return true;
+  };
+
+  // ------------------------------------------------------------- actions
+  G.action = (skill, id) => R.actionIndex[skill] && R.actionIndex[skill][id];
+  G.canDo = function (a) {
+    const S = G.S;
+    if (G.level(a.skill) < a.level) return { ok: false, msg: `Requires ${R.skills[a.skill].name} level ${a.level}` };
+    if (a.req) for (const s in a.req) if (G.level(s) < a.req[s]) return { ok: false, msg: `Requires ${R.skills[s].name} ${a.req[s]}` };
+    if (a.needUpgrade && !S.upgrades[a.needUpgrade]) return { ok: false, msg: `Requires ${R.upgradeIndex[a.needUpgrade].name}` };
+    return { ok: true };
+  };
+  G.interval = function (a, ctx) {
+    const ms = G.actionMastery(a.skill, a.id);
+    const sp = G.smod('speed', a.skill, ctx) + ms.speed;
+    return Math.max(a.time * 1000 * 0.25, a.time * 1000 * (1 - sp / 100));
+  };
+  G.successChance = function (a, ctx) {
+    if (a.success == null) return 1;
+    const ms = G.actionMastery(a.skill, a.id);
+    return clamp(a.success + (G.level(a.skill) - a.level) * 0.01 + (G.smod('success', a.skill, ctx) + ms.success) / 100, 0.05, 0.98);
+  };
+  G.doubleChance = (a, ctx) => clamp((G.smod('double', a.skill, ctx) + G.actionMastery(a.skill, a.id).double) / 100, 0, 1);
+  G.preserveChance = (a, ctx) => clamp((G.smod('preserve', a.skill, ctx) + G.actionMastery(a.skill, a.id).preserve) / 100, 0, 0.8);
+  G.burnChance = function (a, ctx) {
+    if (!a.burn) return 0;
+    return clamp(0.3 - (G.level(a.skill) - a.level) * 0.015 + (G.smod('burn', a.skill, ctx)) / 100, 0, 0.6);
+  };
+  G.rareMult = (a, ctx) => 1 + (G.smod('rare', a.skill, ctx) + G.actionMastery(a.skill, a.id).rare) / 100;
+  G.goldMult = (skill, ctx) => 1 + G.smod('gold', skill, ctx) / 100;
+
+  G.start = function (skill, id) {
+    const a = G.action(skill, id); if (!a) return { ok: false, msg: 'Unknown action' };
+    const c = G.canDo(a); if (!c.ok) return c;
+    if (a.inputs && !G.hasInputs(a.inputs)) return { ok: false, msg: 'Not enough materials' };
+    if (G.S.active && G.S.active.type === 'combat') G.stopCombat && G.stopCombat('');
+    G.S.active = { type: 'skill', skill, action: id, progress: 0, stun: 0 };
+    G.emit('change');
+    return { ok: true };
+  };
+  G.stop = function (reason) {
+    const A = G.S.active; if (!A) return;
+    if (A.type === 'combat') return G.stopCombat(reason);
+    G.S.active = null;
+    if (reason) { if (G.offline) G.offline.stopped = reason; G.emit('toast', { kind: 'warn', text: reason }); }
+    G.emit('stop', reason); G.emit('change');
+  };
+  G.toggle = function (skill, id) {
+    const A = G.S.active;
+    if (A && A.type === 'skill' && A.skill === skill && A.action === id) { G.stop(); return { ok: true, stopped: true }; }
+    return G.start(skill, id);
+  };
+
+  // one completion of an action; returns false when the action must stop
+  G.completeAction = function (a) {
+    const S = G.S, ctx = G.ctxMods(a.skill), sk = a.skill;
+    const out = [];
+    if (a.inputs && !G.hasInputs(a.inputs)) { G.stop(`Out of materials for ${a.name}`); return false; }
+    // potential outputs must fit in the bank
+    const outIds = (a.outputs || []).map(o => o.item);
+    if (!G.canFit(outIds)) { G.stop('Your bank is full'); return false; }
+    // chance-based actions
+    if (a.success != null && rnd() > G.successChance(a, ctx)) {
+      S.active.stun = a.stun || 2000;
+      G.emit('fail', { skill: sk, action: a.id });
+      G.useCharges(sk);
+      return true;
+    }
+    if (a.inputs && rnd() >= G.preserveChance(a, ctx)) for (const k in a.inputs) G.removeItem(k, a.inputs[k]);
+    const ms = G.actionMastery(sk, a.id);
+    const dbl = rnd() < G.doubleChance(a, ctx) ? 2 : 1;
+    const crit = a.crit && rnd() < a.crit + G.smod('crit', sk, ctx) / 100;
+    let xp = a.xp;
+    if (a.burn && rnd() < G.burnChance(a, ctx)) {
+      out.push([a.burn, 1]); xp = 1;
+    } else {
+      (a.outputs || []).forEach(o => out.push([o.item, o.qty * dbl * (crit ? 2 : 1) + (ms.extra || 0)]));
+    }
+    if (a.table) { const e = weighted(a.table); out.push([e.item === 'gem' ? randomGem(G.level(sk)) : e.item, ri(e.qty[0], e.qty[1]) * dbl]); }
+    (a.loot || []).forEach(l => { if (rnd() < l.chance) out.push([l.item === 'gem' ? randomGem(G.level(sk)) : l.item, l.qty * dbl]); });
+    (a.extra || []).forEach(l => { if (rnd() < l.chance * G.rareMult(a, ctx) ** 0.5) out.push([l.item, l.qty || 1]); });
+    if (a.gem && rnd() < 0.01 * G.rareMult(a, ctx)) out.push([randomGem(G.level(sk)), 1]);
+    const rm = G.rareMult(a, ctx);
+    (a.rare || []).forEach(r => { if (rnd() < r.chance * rm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); } });
+    if (a.gold) G.addGold(ri(a.gold[0], a.gold[1]) * G.goldMult(sk, ctx));
+    for (const [id, q, force] of out) {
+      if (q <= 0) continue;
+      if (!addItem(id, q, { force: !!force, quiet: G.S.settings.toasts === false })) G.emit('toast', { kind: 'warn', text: `Bank full: lost ${R.items[id] ? R.items[id].name : id}` });
+    }
+    if (a.prayerPoints) S.prayerPts += a.prayerPoints;
+    G.addXp(sk, crit ? xp * 1.5 : xp);
+    G.addMastery(sk, a.id, a.masteryXp);
+    G.useCharges(sk);
+    S.stats.actions++;
+    const ps = S.stats.perSkill[sk] = S.stats.perSkill[sk] || { xp: 0, actions: 0 }; ps.actions++;
+    if (G.offline) G.offline.actions = (G.offline.actions || 0) + 1;
+    G.emit('complete', { skill: sk, action: a.id, crit });
+    return true;
+  };
+
+  // rates for the UI: expected xp/hr and items/hr
+  G.rates = function (a) {
+    const ctx = G.ctxMods(a.skill), t = G.interval(a, ctx) + (a.success != null ? (1 - G.successChance(a, ctx)) * (a.stun || 2000) : 0);
+    const per = 3600000 / t, sc = G.successChance(a, ctx), d = 1 + G.doubleChance(a, ctx);
+    const xpm = 1 + (G.mod('xp:' + a.skill) + G.mod('xp:all')) / 100;
+    const out = {};
+    (a.outputs || []).forEach(o => { out[o.item] = per * sc * o.qty * d * (1 - G.burnChance(a, ctx)); });
+    return { xp: per * sc * a.xp * xpm, actions: per, items: out, interval: t, success: sc };
+  };
+
+  // ------------------------------------------------------------- tick
+  G.tick = function (dt) {
+    const S = G.S;
+    S.stats.timePlayed += dt;
+    // passive regeneration out of combat
+    if (!S.active || S.active.type !== 'combat') {
+      S.regenT = (S.regenT || 0) + dt;
+      while (S.regenT >= 10000) { S.regenT -= 10000; S.hp = Math.min(G.maxHp(), S.hp + Math.max(1, Math.round(G.maxHp() * 0.02 * (1 + G.mod('hpRegen') / 100)))); }
+    }
+    let guard = 0;
+    while (dt > 0 && S.active && guard++ < 2e6) {
+      const A = S.active;
+      if (A.type === 'combat') { dt = G.combatStep(dt); continue; }
+      const a = G.action(A.skill, A.action); if (!a) { S.active = null; break; }
+      if (A.stun > 0) { const s = Math.min(A.stun, dt); A.stun -= s; dt -= s; continue; }
+      const iv = G.interval(a);
+      const need = iv - A.progress;
+      if (dt >= need) {
+        dt -= need; A.progress = 0;
+        if (!G.completeAction(a)) break;
+        // check again for the next action's inputs (production stops cleanly)
+        if (S.active && a.inputs && !G.hasInputs(a.inputs)) G.stop(`Out of materials for ${a.name}`);
+      } else { A.progress += dt; dt = 0; }
+    }
+  };
+
+  // ------------------------------------------------------------- farming
+  G.seedCost = cat => ({ allotment: 3, herb: 2, tree: 1, fruit: 1, fibre: 3 }[cat] || 1);
+  G.plotKey = (cat, i) => cat + ':' + i;
+  G.plotUnlocked = (plot, i) => G.level('farming') >= plot.levels[i];
+  G.cropFor = seed => { for (const cat in R.farming.crops) { const c = R.farming.crops[cat].find(x => x.seed === seed); if (c) return c; } return null; };
+  G.plant = function (plotCat, i, seed, compost) {
+    const plot = R.farming.plots.find(p => p.cat === plotCat); if (!plot || !G.plotUnlocked(plot, i)) return { ok: false, msg: 'Plot locked' };
+    const key = G.plotKey(plotCat, i); if (G.S.farm[key]) return { ok: false, msg: 'Plot in use' };
+    const c = plot.crops.find(x => x.seed === seed); if (!c) return { ok: false, msg: 'Cannot plant that here' };
+    if (G.level('farming') < c.level) return { ok: false, msg: `Requires Farming ${c.level}` };
+    const n = G.seedCost(plotCat);
+    if (G.qty(seed) < n) return { ok: false, msg: `Needs ${n} seeds` };
+    const comp = compost === 2 ? 'supercompost' : compost === 1 ? 'compost' : null;
+    if (comp && !G.qty(comp)) return { ok: false, msg: `No ${R.items[comp].name}` };
+    G.removeItem(seed, n); if (comp) G.removeItem(comp, 1);
+    const time = c.time * 1000 * (1 - G.mod('growth:farming') / 100);
+    G.S.farm[key] = { seed, cat: plotCat, planted: Date.now(), time, compost: compost || 0 };
+    G.addXp('farming', Math.round(c.xp * 0.3));
+    G.emit('change'); return { ok: true };
+  };
+  G.harvest = function (key) {
+    const p = G.S.farm[key]; if (!p) return { ok: false };
+    if (Date.now() < p.planted + p.time) return { ok: false, msg: 'Not grown yet' };
+    const c = G.cropFor(p.seed); delete G.S.farm[key];
+    if (!c) return { ok: false };
+    if (!p.compost && rnd() < 0.1) { G.addXp('farming', Math.round(c.xp * 0.2)); G.emit('toast', { kind: 'warn', text: 'Your crop died. Compost prevents this.' }); G.emit('change'); return { ok: true, died: true }; }
+    const mult = (1 + G.mod('yield:farming') / 100 + (G.ctxMods('farming')['yield:farming'] || 0) / 100) * [1, 1.5, 2][p.compost];
+    const q = Math.max(1, Math.round(ri(c.qty[0], c.qty[1]) * mult));
+    if (!addItem(c.crop, q)) return { ok: false, msg: 'Bank full' };
+    if (c.bonus) addItem(c.bonus.item, ri(c.bonus.qty[0], c.bonus.qty[1]));
+    G.addXp('farming', c.xp * q / 3);
+    G.useCharges('farming');
+    G.emit('change'); return { ok: true, qty: q };
+  };
+
+  // ------------------------------------------------------------- upgrades (construction, agility, sailing)
+  G.canUpgrade = function (u) {
+    if (G.S.upgrades[u.id]) return { ok: false, msg: 'Built' };
+    if (G.level(u.skill) < u.level) return { ok: false, msg: `Requires ${R.skills[u.skill].name} ${u.level}` };
+    if (u.requires && !G.S.upgrades[u.requires]) return { ok: false, msg: `Requires ${R.upgradeIndex[u.requires].name}` };
+    if ((u.costs.gold || 0) > G.S.gold) return { ok: false, msg: 'Not enough gold' };
+    if (!G.hasInputs(u.costs.items)) return { ok: false, msg: 'Not enough materials' };
+    return { ok: true };
+  };
+  G.buyUpgrade = function (id) {
+    const u = R.upgradeIndex[id]; const c = G.canUpgrade(u); if (!c.ok) return c;
+    G.spendGold(u.costs.gold || 0);
+    for (const k in (u.costs.items || {})) G.removeItem(k, u.costs.items[k]);
+    G.S.upgrades[id] = Date.now();
+    if (u.xp) G.addXp(u.skill, u.xp);
+    G.dirty(); G.emit('toast', { kind: 'unlock', text: `Built ${u.name}` }); G.emit('change');
+    return { ok: true };
+  };
+
+  // ------------------------------------------------------------- astrology
+  G.astroBonus = function (bid) { for (const c of R.astrology) { const b = c.bonuses.find(x => x.id === bid); if (b) return b; } return null; };
+  G.astroCost = function (b) { const n = G.S.astro[b.id] || 0; const o = {}; for (const k in b.cost) o[k] = b.cost[k] * (n + 1); return o; };
+  G.buyAstro = function (bid) {
+    const b = G.astroBonus(bid); if (!b) return { ok: false };
+    const n = G.S.astro[bid] || 0; if (n >= b.max) return { ok: false, msg: 'Maxed' };
+    const con = R.astrology.find(c => c.bonuses.includes(b));
+    if (G.level('astrology') < con.level) return { ok: false, msg: `Requires Astrology ${con.level}` };
+    const cost = G.astroCost(b); if (!G.hasInputs(cost)) return { ok: false, msg: 'Not enough stardust' };
+    for (const k in cost) G.removeItem(k, cost[k]);
+    G.S.astro[bid] = n + 1; G.dirty(); G.emit('change'); return { ok: true };
+  };
+
+  // ------------------------------------------------------------- shop
+  G.shopCost = sh => sh.cost(G.S.shop[sh.id] || 0);
+  G.buyShop = function (id) {
+    const sh = R.shop.find(x => x.id === id); if (!sh) return { ok: false };
+    const n = G.S.shop[id] || 0; if (n >= sh.max) return { ok: false, msg: 'Sold out' };
+    if (sh.requires && !G.S.shop[sh.requires]) return { ok: false, msg: 'Buy the previous upgrade first' };
+    const cost = G.shopCost(sh); if (!G.spendGold(cost)) return { ok: false, msg: 'Not enough gold' };
+    G.S.shop[id] = n + 1; G.dirty(); G.emit('change'); return { ok: true };
+  };
+  G.buyItem = function (id, n, currency) {
+    const entry = currency === 'slayer' ? R.slayerShop.find(e => e.item === id) : R.shopItems.find(e => e[0] === id);
+    if (!entry) return { ok: false };
+    const price = (currency === 'slayer' ? entry.cost : entry[1]) * n;
+    if (!G.canFit([id])) return { ok: false, msg: 'Bank is full' };
+    if (currency === 'slayer') { if (!G.removeItem('slayer_coins', price)) return { ok: false, msg: 'Not enough Slayer coins' }; }
+    else if (!G.spendGold(price)) return { ok: false, msg: 'Not enough gold' };
+    addItem(id, n); G.emit('change'); return { ok: true };
+  };
+
+  // ------------------------------------------------------------- achievements and completion
+  G.achDone = function (a) {
+    const c = a.check, S = G.S;
+    switch (c.type) {
+      case 'level': return G.level(c.skill) >= c.level;
+      case 'total': return G.totalLevel() >= c.level;
+      case 'pool': return G.pool(c.skill) >= c.pct;
+      case 'relic': return !!S.relics[c.skill];
+      case 'kills': return S.stats.kills >= c.n;
+      case 'kill': return (S.stats.killsBy[c.monster] || 0) >= c.n;
+      case 'dungeon': return (S.stats.dungeons[c.id] || 0) >= c.n;
+      case 'slayerTasks': return S.stats.slayerTasks >= c.n;
+      case 'collection': return G.collectionPct() >= c.pct;
+      case 'item': return !!S.found[c.item];
+      case 'gold': return S.stats.goldEarned >= c.n;
+      case 'actions': return S.stats.actions >= c.n;
+    }
     return false;
-  }
-  function exportSave() { return btoa(unescape(encodeURIComponent(JSON.stringify(S())))); }
-  function importSave(str) {
-    const st = JSON.parse(decodeURIComponent(escape(atob(str.trim()))));
-    if (!st || !st.skills || !st.bank) throw new Error('Not a Velmor save');
-    G.state = migrate(st);
-    save();
-  }
-  function reset() {
-    G.state = newState();
-    save();
-  }
+  };
+  G.checkAchievements = function () {
+    for (const a of R.achievements) if (!G.S.ach[a.id] && G.achDone(a)) {
+      G.S.ach[a.id] = Date.now();
+      if (G.offline) (G.offline.ach = G.offline.ach || []).push(a.name);
+      G.emit('toast', { kind: 'ach', text: `Achievement: ${a.name}`, sub: a.desc });
+    }
+  };
+  G.collectionPct = () => Math.floor(Object.keys(G.S.found).filter(id => R.items[id]).length / R.itemList.length * 1000) / 10;
+  G.completion = function () {
+    const lv = R.skillList.reduce((a, s) => a + Math.min(99, G.level(s.id)), 0) / (R.skillList.length * 99);
+    const mastSkills = Object.keys(R.poolMilestones);
+    const ma = mastSkills.reduce((a, s) => a + G.pool(s), 0) / (mastSkills.length * 100);
+    const it = G.collectionPct() / 100;
+    const ach = Object.keys(G.S.ach).length / R.achievements.length;
+    return Math.floor((lv * 0.35 + ma * 0.25 + it * 0.25 + ach * 0.15) * 1000) / 10;
+  };
 
-  // ------------------------------------------------------------------ offline progress
-  function snapshot() {
-    const st = S();
-    return { bank: Object.assign({}, st.bank), gold: st.gold, xp: Object.fromEntries(Object.entries(st.skills).map(([k, v]) => [k, v.xp])), kills: st.stats.kills, deaths: st.stats.deaths };
+  // ------------------------------------------------------------- save, load, offline
+  G.save = function () {
+    if (!G.S) return;
+    G.S.lastSave = Date.now();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); return true; } catch (e) { return false; }
+  };
+  G.exportSave = () => btoa(unescape(encodeURIComponent(JSON.stringify(G.S))));
+  G.importSave = function (str) {
+    try { const S = JSON.parse(decodeURIComponent(escape(atob(str.trim())))); if (!S || S.v !== 2) return false; G.S = migrate(S); G.dirty(); G.save(); return true; } catch (e) { return false; }
+  };
+  G.reset = function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } G.S = freshState(); G.dirty(); G.save(); };
+  function migrate(S) {
+    const f = freshState();
+    for (const k in f) if (S[k] === undefined) S[k] = f[k];
+    R.skillList.forEach(s => { if (!S.skills[s.id]) S.skills[s.id] = f.skills[s.id]; if (!S.mastery[s.id]) S.mastery[s.id] = {}; });
+    SLOTS.forEach(s => { if (S.equip[s] === undefined) S.equip[s] = null; });
+    for (const k in f.combat) if (S.combat[k] === undefined) S.combat[k] = f.combat[k];
+    for (const k in f.stats) if (S.stats[k] === undefined) S.stats[k] = f.stats[k];
+    // drop unknown ids so content changes never break a save
+    S.bankOrder = S.bankOrder.filter(id => R.items[id] && S.bank[id] > 0);
+    for (const id in S.bank) if (!R.items[id] || !S.bankOrder.includes(id)) delete S.bank[id];
+    if (S.active && S.active.type === 'skill' && !G.action(S.active.skill, S.active.action)) S.active = null;
+    return S;
   }
-  function processOffline() {
-    const st = S();
-    const elapsed = Math.min(OFFLINE_CAP_MS, Date.now() - (st.lastTick || Date.now()));
-    if (elapsed < 10000 || !st.action) { st.lastTick = Date.now(); return null; }
-    const before = snapshot();
-    const action = Object.assign({}, st.action);
+  G.load = function () {
+    let S = null;
+    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = JSON.parse(raw); } catch (e) { S = null; }
+    if (S && S.v === 2) { G.S = migrate(S); G.dirty(); return true; }
+    G.S = freshState(); G.dirty(); return false;
+  };
+  G.maxOfflineMs = () => (BASE_OFFLINE_H + G.mod('offlineHours')) * 3600000;
+  // simulate time away with the same tick used live
+  G.simulate = function (ms) {
+    const startActive = G.S.active ? JSON.parse(JSON.stringify(G.S.active)) : null;
+    const startLevels = {}; R.skillList.forEach(s => { startLevels[s.id] = G.level(s.id); });
+    G.offline = { ms, xp: {}, items: {}, used: {}, gold: 0, kills: 0, actions: 0, stopped: null, startActive, startLevels };
     G.silent = true;
-    const step = st.action.skill === 'combat' ? 100 : 1000;
-    let t = 0;
-    try {
-      while (t < elapsed && st.action) { const d = Math.min(step, elapsed - t); tick(d); t += d; }
-    } finally { G.silent = false; }
-    st.lastTick = Date.now();
-    const after = snapshot();
-    const items = {};
-    const keys = new Set(Object.keys(before.bank).concat(Object.keys(after.bank)));
-    keys.forEach(k => { const d = (after.bank[k] || 0) - (before.bank[k] || 0); if (d) items[k] = d; });
-    const xp = {};
-    for (const k in after.xp) { const d = after.xp[k] - before.xp[k]; if (d) xp[k] = d; }
-    const report = { elapsed, ran: t, action, items, xp, gold: after.gold - before.gold, kills: after.kills - before.kills, deaths: after.deaths - before.deaths, stopped: !st.action };
-    emit('offline', report);
-    return report;
-  }
+    const t0 = performance.now();
+    let left = ms;
+    while (left > 0) { const step = Math.min(left, 3600000); G.tick(step); left -= step; if (performance.now() - t0 > 20000) break; }
+    G.checkAchievements();
+    G.silent = false;
+    const sum = G.offline; G.offline = null;
+    sum.levels = {}; R.skillList.forEach(s => { const l = G.level(s.id); if (l > startLevels[s.id]) sum.levels[s.id] = [startLevels[s.id], l]; });
+    return sum;
+  };
+  G.offlineProgress = function () {
+    const away = Date.now() - (G.S.lastSave || Date.now());
+    if (away < 5000) return null;
+    const ms = Math.min(away, G.maxOfflineMs());
+    const sum = G.simulate(ms);
+    sum.away = away; sum.capped = away > ms;
+    G.save();
+    return sum;
+  };
 
-  Object.assign(G, {
-    xpForLevel, levelForXp, masteryLevel, masteryXpFor, MAX_LEVEL,
-    on, emit, newState, level, maxHp, qty, addItem, removeItem, addGold, sell, bankCount, openItem,
-    addXp, addMastery, mastery, masteryBonus, findAction, interval, toolBonus, thievingChance, burnChance, canAfford,
-    startAction, stopAction, tick, resolveDrop, rint, randomGem,
-    questStatus, questProgress, startQuest, completeQuest,
-    canEquip, equip, unequip, gearStats, buyTool, bankSlotCost, buyBankSlots, buyAutoEat, buyGood, eat,
-    save, load, exportSave, importSave, reset, processOffline,
-  });
-  window.Game = G;
+  G.fresh = freshState;
 })();

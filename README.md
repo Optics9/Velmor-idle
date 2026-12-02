@@ -1,43 +1,63 @@
 # Velmor Idle
 
-An original idle RPG set in the realm of Velmor. Gather, craft, steal and fight your way from the river town of Brinwick to the Hollow Throne of Varkhul, the Ashen Warden.
+An original idle RPG in the style of classic browser idle games, built from
+[the master development plan](docs/Velmor_Idle_master_development_plan.md).
+All names, lore and art are original; every icon is drawn in code as SVG.
 
-The game is a static web app with no build step and no backend. Open `index.html` in a browser, or serve the folder with any static file server, for example:
+## Play
 
-```sh
-python3 -m http.server 8000
-# then visit http://localhost:8000
-```
+Open `index.html` in a browser. There is no build step and no dependencies.
+Progress saves to the browser every 10 seconds, and time away (up to 24 hours,
+more with Shop upgrades) is simulated when you return.
 
-Progress saves to the browser's localStorage every 10 seconds, and the game simulates up to 24 hours of offline progress when you return. Saves can be exported and imported from the menu in the top right.
+## What is in it
 
-## What is in v0.1.0
-
-| Area | Contents |
+| Content | Count |
 | --- | --- |
-| Gathering | Woodcutting (8 trees), Mining (9 rocks), Fishing (8 spots), each with rare finds |
-| Production | Smithing (8 bars and 6 tiers of 9-piece gear), Cooking (with burn chance), Firemaking |
-| Thieving | 7 pickpocket targets with success chance, stuns and loot tables |
-| Combat | Attack, Strength, Defence and Hitpoints; 3 combat styles; 5 areas; 12 monsters; the boss Varkhul, challenged with Warden's Sigils |
-| Systems | Bank with slots and selling, equipment (9 slots), food and auto eat, mastery for every action, tool upgrades, 8 quests, completion log, unlocks, statistics, guide |
-| UI | Sidebar of skills grouped Combat / Passive / Non-Combat, top bar (Bank, Shop, Quests, Completion, current skill XP, Unlocks, Mastery, Statistics, Guide), bottom action bar, toasts |
+| Skills | 33 (8 gathering, 13 production, 12 combat and utility) |
+| Items | 1,630 |
+| Actions and recipes | 1,391 |
+| Monsters | 79, across 8 areas, 4 Slayer areas, 6 dungeons and 3 world bosses |
+| Armour sets | 35 (13 metal, 8 leather, 8 robe, 6 boss sets) |
+| Permanent upgrades | 64 rooms, obstacles and ship parts, plus 66 Astrology bonuses |
+| Achievements | 314 |
 
-All art is drawn procedurally as SVG in `js/icons.js`. All names, items, creatures and lore are original to Velmor.
+Systems:
 
-## Project layout
+- One data-driven action engine for every skill except Farming and combat.
+  Actions can have inputs, outputs, loot tables, success chance and stuns,
+  critical successes, gold and rare drops.
+- Per-action mastery 1 to 99 with milestones at 10, 25, 50, 75 and 99, a
+  mastery pool per skill with bonuses at 10%, 25%, 50% and 95%, and a relic
+  for every skill when all its actions reach 99.
+- Tool slots, a potion slot per skill, two companion slots (Summoning
+  familiars and Necromancy thralls), three passive slots, set bonuses.
+- Farming plots that grow in real time.
+- Combat with melee, ranged (ammo) and magic (runes), a style triangle,
+  prayers, food and auto eat, Slayer tasks and shop, dungeons and world bosses.
+- Collection log, achievements, completion tracking, statistics, a shop and
+  an offline summary.
+
+## Layout
 
 ```
-index.html       page shell
-css/style.css    all styling (dark theme, layouts per page type)
-js/icons.js      procedural SVG art for items, trees, rocks, NPCs, monsters and UI glyphs
-js/data.js       game content: skills, items, actions, recipes, monsters, areas, shop, quests, lore
-js/engine.js     state, XP curve, bank, actions, mastery, equipment, shop, quests, save/load, offline progress
-js/combat.js     combat formulas and the combat loop
-js/ui.js         rendering of every page, tooltips, toasts and modals
-js/main.js       boot and main loop
-docs/            development plan and roadmap
+index.html
+css/style.css
+js/icons.js            procedural SVG icons and art
+js/data/registry.js    the content registry and validator
+js/data/gathering.js   Mining, Woodcutting, Fishing, Foraging, Hunting, Archaeology, Astrology, Farming
+js/data/production.js  Smithing, Crafting, Fletching, Runecrafting, Herblore, Cooking, Summoning,
+                       Enchanting, Construction, Firemaking, Alchemy, Jewelcrafting, Leatherworking
+js/data/utility.js     combat skills, Prayer, Magic, Slayer, Thieving, Agility, Sailing, Necromancy
+js/data/combat.js      monsters, areas, dungeons, bosses, boss gear, Slayer shop
+js/data/meta.js        mastery milestones, pool bonuses, relics, shop, achievements
+js/engine.js           state, XP, modifiers, bank, action engine, farming, upgrades, save and offline
+js/combat.js           event-driven combat engine
+js/ui.js, js/pages.js  the interface
+js/main.js             boot and game loop
 ```
 
-## Development plan
-
-The master plan lives in [`docs/Velmor_Idle_master_development_plan.md`](docs/Velmor_Idle_master_development_plan.md). The roadmap of what is built and what is next is in [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Content is registered through `R.item`, `R.action`, `R.upgrade` and
+`R.monster`. On boot `R.validate()` checks that every referenced item and
+monster exists. See [docs/DESIGN.md](docs/DESIGN.md) for formulas and
+architecture.
