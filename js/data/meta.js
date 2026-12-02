@@ -40,33 +40,38 @@
   };
   const totalMonsters = Object.keys(R.monsters).length, slayerMonsters = R.areas.filter(a => a.type === 'slayer').reduce((n, a) => n + a.monsters.length, 0);
   const totalCrops = Object.values(R.farming.crops || {}).reduce((n, l) => n + l.length, 0);
+  // Ladders are challenges, never plain training: levels, action counts, XP and mastery levels do not count.
+  const COMBAT_STYLE = { attack: 'melee', strength: 'melee', defence: 'melee', ranged: 'ranged', magic: 'magic', hitpoints: null, slayer: null, prayer: null };
+  const familiars = R.itemList.filter(i => i.familiar);
+  const an = w => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
   R.skillList.forEach(sk => {
-    const s = sk.id, nm = sk.name, acts = R.actions[s] || [], n = acts.length;
+    const s = sk.id, nm = sk.name, n = (R.actions[s] || []).length;
     const lad = [];
     const L = (type, vals, desc, extra) => lad.push({ type, vals, desc, extra: extra || {} });
-    L('level', [10, 30, 50, 70, 90, 99], v => `Reach level ${v} ${nm}.`);
-    if (n) {
-      const d = [1, Math.ceil(n * 0.2), Math.ceil(n * 0.4), Math.ceil(n * 0.6), Math.ceil(n * 0.8), n].map((v, i, arr) => Math.max(v, i ? arr[i - 1] + (n > 5 ? 1 : 0) : 1));
-      L('sActions', [50, 500, 2500, 10000, 40000, 150000], v => `Complete ${v.toLocaleString()} ${nm} actions.`);
-      L('sMaxMastery', [10, 30, 50, 70, 90, 99], v => `Reach mastery ${v} in any ${nm} action.`);
-      L('sDistinct', d, v => v === n ? `Perform every ${nm} action (${n}).` : v === 1 ? `Perform your first ${nm} action.` : `Perform ${v} different ${nm} actions.`);
-      L('sPool', [0.5, 5, 15, 30, 60, 95], v => `Reach ${v}% ${nm} mastery pool (average mastery of every action).`);
-    } else if (s === 'farming') {
-      L('sActions', [3, 40, 200, 800, 3000, 10000], v => `Harvest ${v.toLocaleString()} crops.`);
-      L('crops', [1, 5, 12, 20, 30, totalCrops].map(v => Math.min(v, totalCrops)), v => `Harvest ${v} different crops.`);
-      L('cropsQty', [20, 400, 3000, 15000, 60000, 200000], v => `Gather ${v.toLocaleString()} produce from harvests.`);
-      L('sXp', [1000, 25000, 200000, 1000000, 4000000, 12000000], v => `Gain ${v.toLocaleString()} Farming XP.`);
-    } else if (s === 'slayer') {
-      L('slayerTasks', [1, 10, 40, 100, 250, 500], v => `Complete ${v} Slayer task${v > 1 ? 's' : ''}.`);
-      L('slayerKills', [10, 100, 500, 2000, 8000, 25000], v => `Defeat ${v.toLocaleString()} monsters in Slayer areas.`);
-      L('slayerDistinct', [1, 4, 8, 14, 20, slayerMonsters].map(v => Math.min(v, slayerMonsters)), v => `Defeat ${v} different Slayer-area monsters.`);
-      L('sXp', [1000, 25000, 200000, 1000000, 4000000, 12000000], v => `Gain ${v.toLocaleString()} Slayer XP.`);
+    const fam = familiars.some(i => i.familiar.skill === s);
+    const boosted = () => L('feat', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${s === 'farming' ? 'harvests' : 'actions'} with ${an(nm)} potion active.`, { key: 'boosted' });
+    const companion = () => L('feat', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${s === 'farming' ? 'harvests' : 'actions'} with ${an(nm)} familiar or thrall helping.`, { key: 'companion' });
+    const fullKit = () => L('feat', [5, 50, 250, 1000, 4000, 15000], v => `Complete ${v.toLocaleString()} ${nm} ${s === 'farming' ? 'harvests' : 'actions'} with ${sk.tool ? 'a potion, a companion and a tool all' : 'a potion and a companion both'} active.`, { key: 'fullKit' });
+    const speedB = () => L('build', [3, 5, 8, 11, 15, 20], v => `Have ${nm} at least ${v}% faster from gear, potions, companions and upgrades.`, { mod: 'speed' });
+    const xpB = () => L('build', [2, 5, 8, 12, 16, 22], v => `Have at least +${v}% ${nm} XP from gear, potions, companions and upgrades.`, { mod: 'xp' });
+    if (s in COMBAT_STYLE) {
+      const st = COMBAT_STYLE[s], w = st ? ` with ${st}` : '';
+      if (s === 'slayer') L('slayerTasks', [1, 10, 40, 100, 250, 500], v => `Complete ${v} Slayer task${v > 1 ? 's' : ''}.`);
+      else if (s === 'prayer') L('cfeat', [10, 100, 500, 2000, 8000, 30000], v => `Defeat ${v.toLocaleString()} monsters with a prayer active.`, { key: 'prayer', style: 'any' });
+      else L('cfeat', [3, 30, 150, 600, 2500, 8000], v => `Defeat ${v.toLocaleString()} monsters${w} at or above your combat level without taking any damage.`, { key: 'flawless', style: st || 'any' });
+      L('cfeat', [1, 5, 15, 40, 100, 250], v => `Defeat ${v} boss${v > 1 ? 'es' : ''}${w}.`, { key: 'boss', style: st || 'any' });
+      L('cfeat', [1, 15, 75, 300, 1200, 4000], v => `Defeat ${v.toLocaleString()} monster${v > 1 ? 's' : ''}${w} at least 10 levels above your combat level.`, { key: 'punch', style: st || 'any' });
+      L('cfeat', [10, 100, 500, 2000, 8000, 25000], v => `Defeat ${v.toLocaleString()} monsters${w} with a combat potion active.`, { key: 'boosted', style: st || 'any' });
+      L('dungeons', [1, 3, 10, 25, 60, 150], v => `Complete ${v} dungeon run${v > 1 ? 's' : ''}.`);
+    } else if (s === 'summoning') {
+      boosted();
+      L('famCharges', [50, 500, 2500, 10000, 40000, 150000], v => `Have familiars and thralls spend ${v.toLocaleString()} charges working for you.`);
+      L('famDistinct', [1, 3, 6, 10, 15, familiars.length].map(v => Math.min(v, familiars.length)), v => `Put ${v} different familiar${v > 1 ? 's or thralls' : ' or thrall'} to work.`);
+      speedB(); xpB();
     } else {
-      const st = MELEE[s] ? 'melee' : s === 'ranged' ? 'ranged' : null;
-      L('styleKills', [25, 300, 2000, 10000, 40000, 120000], v => `Defeat ${v.toLocaleString()} monsters${st ? ' with ' + st : ''}.`, { style: st });
-      L('distinctKills', [3, 12, 30, 60, 100, totalMonsters].map(v => Math.min(v, totalMonsters)), v => `Defeat ${v} different monsters.`);
-      L('maxKill', [5, 25, 50, 75, 100, 115], v => `Defeat a monster of level ${v} or higher.`);
-      L('sXp', [1000, 25000, 200000, 1000000, 4000000, 12000000], v => `Gain ${v.toLocaleString()} ${nm} XP.`);
+      boosted();
+      if (fam) { companion(); fullKit(); } else { L('build', [2, 5, 8, 12, 16, 22], v => `Have at least +${v}% chance to double ${nm} output from gear, potions, companions and upgrades.`, { mod: 'double' }); L('build', [5, 15, 30, 50, 75, 100], v => `Have at least +${v}% ${nm} rare find chance from gear, potions, companions and upgrades.`, { mod: 'rare' }); }
+      xpB(); speedB();
     }
     const list = [];
     R.TIERS.forEach((t, ti) => lad.forEach((l, k) => {

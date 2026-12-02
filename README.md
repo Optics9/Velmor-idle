@@ -27,9 +27,12 @@ Systems:
 - One data-driven action engine for every skill except Farming and combat.
   Actions can have inputs, outputs, loot tables, success chance and stuns,
   critical successes, gold and rare drops.
-- Skill mastery: every skill has 30 achievements in six tiers (Beginner,
-  Novice, Intermediate, Advanced, Expert, Elite) worth 1, 2, 3, 5, 8 and 12
-  points. Points fill the skill's mastery bar and unlock six permanent buffs.
+- Skill mastery: every skill has 30 challenge achievements in six tiers
+  (Beginner, Novice, Intermediate, Advanced, Expert, Elite) worth 1, 2, 3, 5,
+  8 and 12 points. Plain training (levels, action counts, XP) never counts:
+  the challenges are potion and companion use, speed and XP builds, flawless
+  and boss kills, fights above your level and dungeon runs. Points fill the
+  skill's mastery bar and unlock six permanent buffs.
 - Per-action mastery 1 to 99 with milestones at 10, 25, 50, 75 and 99, and a
   relic for every skill when all its actions reach 99.
 - Thieving has 11 areas and Archaeology 16 dig sites in 3 regions.

@@ -30,7 +30,7 @@
       active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, relics: {},
       farm: {}, ach: {}, prayerPts: 0, hp: 100,
       combat: { style: { melee: 'accurate', ranged: 'accurate', magic: 'standard' }, spell: 'air_bolt', food: null, autoEat: 30, prayers: [], slayerTask: null, lastArea: null },
-      stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, killsStyle: {}, maxKill: 0, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {}, crops: {}, cropsQty: 0 },
+      stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, killsStyle: {}, maxKill: 0, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {}, crops: {}, cropsQty: 0, feat: {}, cfeat: {}, famCharges: 0, famUsed: {} },
       settings: { toasts: true, page: 'woodcutting' },
     };
     R.skillList.forEach(s => { S.skills[s.id] = { xp: s.startLevel ? XP[s.startLevel] : 0 }; S.mastery[s.id] = {}; });
@@ -158,7 +158,7 @@
     S.companions.forEach((c, i) => {
       if (!c) return; const it = R.items[c.id]; if (!it || it.familiar.skill !== ctx) return;
       if (rnd() * 100 < G.mod('familiarSave')) return;
-      c.qty--;
+      c.qty--; S.stats.famCharges = (S.stats.famCharges || 0) + 1; (S.stats.famUsed = S.stats.famUsed || {})[c.id] = 1;
       const src = R.actionIndex.summoning[c.id] ? 'summoning' : R.actionIndex.necromancy[c.id] ? 'necromancy' : null;
       if (src) G.addXp(src, Math.round(3 + R.actionIndex[src][c.id].level * 0.2));
       if (c.qty <= 0) { S.companions[i] = null; G.emit('toast', { kind: 'warn', text: `${it.name} has no charges left` }); }
@@ -391,11 +391,12 @@
       (a.outputs || []).forEach(o => out.push([o.item, o.qty * dbl * (crit ? 2 : 1) + (ms.extra || 0)]));
     }
     if (a.table) { const e = weighted(a.table); out.push([e.item === 'gem' ? randomGem(G.level(sk)) : e.item, ri(e.qty[0], e.qty[1]) * dbl]); }
-    (a.loot || []).forEach(l => { if (rnd() < l.chance) out.push([l.item === 'gem' ? randomGem(G.level(sk)) : l.item, l.qty * dbl]); });
-    (a.extra || []).forEach(l => { if (rnd() < l.chance * G.rareMult(a, ctx) ** 0.5) out.push([l.item, l.qty || 1]); });
+    (a.loot || []).forEach(l => { if (rnd() < l.chance) out.push([l.item === 'gem' ? randomGem(G.level(sk)) : l.item, l.qty * dbl, false, l.chance <= 0.005]); });
+    (a.extra || []).forEach(l => { if (rnd() < l.chance * G.rareMult(a, ctx) ** 0.5) out.push([l.item, l.qty || 1, false, l.chance <= 0.005]); });
     if (a.gem && rnd() < 0.01 * G.rareMult(a, ctx)) out.push([randomGem(G.level(sk)), 1]);
     const rm = G.rareMult(a, ctx);
     (a.rare || []).forEach(r => { if (rnd() < r.chance * rm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); } });
+    const rareFound = out.filter(o => o[2] || o[3]).length;
     if (a.gold) G.addGold(ri(a.gold[0], a.gold[1]) * G.goldMult(sk, ctx));
     for (const [id, q, force] of out) {
       if (q <= 0) continue;
@@ -403,6 +404,7 @@
     }
     if (a.prayerPoints) S.prayerPts += a.prayerPoints;
     if (a.constellation) G.study(a, dbl, rm);
+    G.recordFeats(sk, rareFound);
     G.addXp(sk, crit ? xp * 1.5 : xp);
     G.addMastery(sk, a.id, a.masteryXp);
     G.useCharges(sk);
@@ -480,6 +482,7 @@
     if (!addItem(c.crop, q)) return { ok: false, msg: 'Bank full' };
     if (c.bonus) addItem(c.bonus.item, ri(c.bonus.qty[0], c.bonus.qty[1]));
     G.addXp('farming', c.xp * q / 3);
+    G.recordFeats('farming', 0);
     const st = G.S.stats, ps = st.perSkill.farming = st.perSkill.farming || { xp: 0, actions: 0 };
     ps.actions++; st.crops[c.crop] = (st.crops[c.crop] || 0) + 1; st.cropsQty += q;
     G.useCharges('farming');
@@ -597,8 +600,42 @@
       case 'styleKills': return c.style ? (st.killsStyle[c.style] || 0) : st.kills;
       case 'distinctKills': return Object.keys(st.killsBy).length;
       case 'maxKill': return st.maxKill || 0;
+      case 'feat': return ((st.feat || {})[c.skill] || {})[c.key] || 0;
+      case 'cfeat': return ((st.cfeat || {})[c.style] || {})[c.key] || 0;
+      case 'dungeons': return Object.values(st.dungeons).reduce((a, b) => a + b, 0);
+      case 'famCharges': return st.famCharges || 0;
+      case 'famDistinct': return Object.keys(st.famUsed || {}).length;
+      case 'build': return G.buildValue(c.mod, c.skill);
     }
     return 0;
+  };
+  // challenge counters: potion / companion / full kit / rare finds per skill
+  G.recordFeats = function (sk, rares) {
+    const S = G.S, f = S.stats.feat[sk] = S.stats.feat[sk] || {};
+    const pot = !!(S.potions[sk] && S.potions[sk].charges > 0);
+    const comp = S.companions.some(c => c && c.qty > 0 && R.items[c.id] && R.items[c.id].familiar.skill === sk);
+    const tool = !R.skills[sk].tool || !!S.tools[sk];
+    if (pot) f.boosted = (f.boosted || 0) + 1;
+    if (comp) f.companion = (f.companion || 0) + 1;
+    if (pot && comp && tool) f.fullKit = (f.fullKit || 0) + 1;
+    if (rares > 0) f.rares = (f.rares || 0) + rares;
+  };
+  G.recordKill = function (m, style, flawless) {
+    const S = G.S, cf = S.stats.cfeat;
+    const keys = [];
+    if (flawless && m.level >= G.combatLevel()) keys.push('flawless');
+    if (m.boss) keys.push('boss');
+    if (m.level >= G.combatLevel() + 10) keys.push('punch');
+    if (S.potions.combat && S.potions.combat.charges > 0) keys.push('boosted');
+    if (S.combat.prayers.length) keys.push('prayer');
+    [style, 'any'].forEach(st => { const o = cf[st] = cf[st] || {}; keys.forEach(k => { o[k] = (o[k] || 0) + 1; }); });
+  };
+  // a skill's bonus from everything except its own mastery buffs (so the buffs cannot unlock themselves)
+  G.buildValue = function (type, skill) {
+    let v = G.smod(type, skill);
+    const pts = G.skillPts(skill);
+    (R.skillBuffs[skill] || []).forEach(b => { if (pts >= b.pts) v -= (b.mods[type + ':' + skill] || 0); });
+    return v;
   };
   G.skillPts = function (skill) {
     let p = 0; for (const a of R.skillAch[skill] || []) if (G.S.ach[a.id]) p += a.pts;

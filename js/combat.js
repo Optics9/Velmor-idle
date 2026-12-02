@@ -159,7 +159,7 @@
   // ------------------------------------------------------------- events
   function spawn(A) {
     const m = R.monsters[A.monster];
-    A.mHp = m.hp; A.pT = G.playerStats().interval; A.mT = m.interval;
+    A.mHp = m.hp; A.pT = G.playerStats().interval; A.mT = m.interval; A.hurt = false;
   }
   function eat(ps) {
     const S = G.S, id = S.combat.food;
@@ -216,6 +216,7 @@
     const S = G.S;
     S.stats.kills++; S.stats.killsBy[m.id] = (S.stats.killsBy[m.id] || 0) + 1;
     const sty = G.playerStats().style; S.stats.killsStyle[sty] = (S.stats.killsStyle[sty] || 0) + 1;
+    G.recordKill(m, sty, !A.hurt);
     if (m.level > S.stats.maxKill) S.stats.maxKill = m.level;
     if (G.offline) G.offline.kills++;
     const gm = 1 + (G.mod('gold:all') + G.mod('gold:combat')) / 100;
@@ -270,7 +271,7 @@
     if (hit) {
       const adv = TRIANGLE[ps.style] === m.attackType ? 0.85 : TRIANGLE[m.attackType] === ps.style ? 1.15 : 1;
       const dmg = Math.max(1, Math.round(ri(1, m.maxHit) * adv * (1 - ps.dr[m.attackType] / 100)));
-      S.hp -= dmg;
+      S.hp -= dmg; A.hurt = true;
       if (G.offline) G.offline.dmgTaken = (G.offline.dmgTaken || 0) + dmg;
       G.emit('hit', { who: 'monster', dmg });
     } else G.emit('hit', { who: 'monster', dmg: 0 });
