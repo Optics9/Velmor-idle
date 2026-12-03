@@ -136,7 +136,8 @@
       ['Lookout\'s Tinderbox', 'chest', '#6a4a3a', '#ff9a3a', { 'xp:firemaking': 4, 'double:firemaking': 3 }]],
     [null, 'Bandit Fence', 50, 'Bandit Hideout', '#5a4a5a', [40, 150], [['silk_scarf', 1, 0.08], ['coin_pouch', 1, 0.06], ['forged_papers', 1, 0.05], ['sealed_letter', 1, 0.04], ['pocket_watch', 1, 0.01], ['signet_ring', 1, 0.008]],
       ['Fence\'s Hidden Pocket', 'pouch', '#5a4a5a', '#c9a24a', { 'gold:thieving': 10 }]],
-    [null, 'Bandit Lieutenant', 53, 'Bandit Hideout', '#5a3a2a', [50, 170], [['coin_pouch', 2, 0.1], ['forged_papers', 1, 0.05], ['cobalt_arrows', 10, 0.05], ['wolf_leather', 1, 0.04], ['lockpick_set', 1, 0.02], ['duskiron_dagger', 1, 0.01]], null],
+    [null, 'Bandit Lieutenant', 53, 'Bandit Hideout', '#5a3a2a', [50, 170], [['coin_pouch', 2, 0.1], ['forged_papers', 1, 0.05], ['cobalt_arrows', 10, 0.05], ['wolf_leather', 1, 0.04], ['lockpick_set', 1, 0.02], ['duskiron_dagger', 1, 0.01]],
+      ['@bandits_lucky_coin', 15000]],
     [null, 'Bandit Queen', 61, 'Bandit Hideout', '#8a2a4a', [65, 230], [['silk_scarf', 1, 0.06], ['gold_bar', 1, 0.04], ['velvet_purse', 1, 0.03], ['cut_sapphire', 1, 0.03], ['cut_ruby', 1, 0.02], ['jewelled_brooch', 1, 0.006]],
       ['Queen\'s Silent Slippers', 'boots', '#2a2232', '#8a2a4a', { 'success:thieving': 3, 'speed:thieving': 3 }]],
     // Frostfjord Harbour
@@ -153,7 +154,8 @@
       ['Noble\'s Perfumed Kerchief', 'cloth', '#e9b0c8', '#8a2a3a', { 'success:thieving': 2, 'gold:thieving': 6 }]],
     [null, 'Court Wizard', 68, 'High Court', '#3a3ad6', [90, 300], [['death_rune', 5, 0.1], ['blood_rune', 3, 0.05], ['astral_rune', 3, 0.05], ['arcane_essence', 4, 0.05], ['glass_orb', 1, 0.03], ['spellbook_page', 1, 0.01]],
       ['Court Wizard\'s Enchanted Ink', 'vial', '#3a3ad6', '#8a5cf0', { 'double:enchanting': 3, 'xp:enchanting': 3 }]],
-    [null, 'Royal Guard', 74, 'High Court', '#6a7686', [110, 360], [['coin_pouch', 2, 0.08], ['steel_bar', 2, 0.06], ['velmorite_bar', 1, 0.03], ['pocket_watch', 1, 0.02], ['velmorite_sword', 1, 0.005]], null],
+    [null, 'Royal Guard', 74, 'High Court', '#6a7686', [110, 360], [['coin_pouch', 2, 0.08], ['steel_bar', 2, 0.06], ['velmorite_bar', 1, 0.03], ['pocket_watch', 1, 0.02], ['velmorite_sword', 1, 0.005]],
+      ['@kingsguard_signet', 60000]],
     [null, 'Grand Duke', 87, 'High Court', '#6a2a5a', [200, 600], [['velvet_purse', 1, 0.05], ['platinum_bar', 1, 0.03], ['exotic_silk', 1, 0.03], ['pocket_watch', 1, 0.02], ['cut_diamond', 1, 0.01], ['ducal_seal', 1, 0.01]],
       ['Duke\'s Gilded Snuffbox', 'chest', '#c9a24a', '#6a2a5a', { 'gold:thieving': 12, 'double:thieving': 2 }]],
     [null, 'Arch-Magister', 95, 'High Court', '#8a5cf0', [250, 750], [['astral_rune', 8, 0.1], ['soul_rune', 4, 0.06], ['void_rune', 3, 0.05], ['primal_essence', 3, 0.05], ['spellbook_page', 1, 0.03], ['star_essence', 1, 0.02]],
@@ -167,8 +169,8 @@
       ['Assassin\'s Shadow Step', 'boots', '#2a2232', '#6a5a8a', { 'speed:agility': 3, 'success:agility': 3 }]],
     [null, 'Smuggler King', 99, 'Shadow Market', '#4a2a2a', [280, 850], [['velvet_purse', 1, 0.06], ['pirate_doubloon', 2, 0.05], ['storm_pearl', 1, 0.02], ['comet_shard', 1, 0.01], ['pirate_cache', 1, 0.01], ['leviathan_hoard', 1, 0.001]],
       ['Smuggler King\'s Compass', 'compass', '#c9a24a', '#4a2a2a', { 'rare:sailing': 20, 'double:sailing': 3 }]],
-    [null, 'Shadow Broker', 105, 'Shadow Market', '#2a2232', [400, 1200], [['velvet_purse', 1, 0.06], ['forged_papers', 2, 0.05], ['guild_key', 1, 0.03], ['ducal_seal', 1, 0.02], ['jewelled_brooch', 1, 0.01], ['shadow_cloak', 1, 0.0005]],
-      ['Broker\'s Black Ledger', 'scroll', '#2a2232', '#8a5cf0', { 'success:thieving': 3, 'xp:thieving': 4 }]],
+    [null, 'Shadow Broker', 105, 'Shadow Market', '#2a2232', [400, 1200], [['velvet_purse', 1, 0.06], ['forged_papers', 2, 0.05], ['guild_key', 1, 0.03], ['ducal_seal', 1, 0.02], ['jewelled_brooch', 1, 0.01]],
+      ['@shadow_cloak', 40000]],
     // Starfall Observatory
     [null, 'Stargazer', 82, 'Starfall Observatory', '#8fb0ff', [150, 450], [['stardust', 4, 0.12], ['astral_rune', 4, 0.08], ['glass_orb', 1, 0.03], ['starbloom', 1, 0.03], ['lens', 1, 0.02], ['spellbook_page', 1, 0.01]],
       ['Stargazer\'s Brass Sextant', 'compass', '#c9a24a', '#8fb0ff', { 'speed:astrology': 3, 'xp:astrology': 3 }]],
@@ -180,14 +182,14 @@
   R.thievingUniques = [];
   NPCS.forEach(([oldId, name, lvl, cat, c, gold, drops, uniq]) => {
     const rare = [];
-    if (uniq) {
+    if (uniq && uniq[0][0] === '@') rare.push({ item: uniq[0].slice(1), chance: 1 / uniq[1] }); // one of the older Thieving rares
+    else if (uniq) {
       const [un, ic, c1, c2, mods] = uniq;
       const iid = I(un, ic, c1, c2, 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods }, desc: '', thievingFrom: name });
       R.thievingUniques.push(iid);
       // one in a few thousand at low level, one in tens of thousands at the top
       rare.push({ item: iid, chance: 1 / Math.round(4000 + lvl * 250) });
     }
-    rare.push({ item: 'bandits_lucky_coin', chance: 1 / 20000 }, { item: 'shadow_cloak', chance: 1 / 40000 }, { item: 'kingsguard_signet', chance: 1 / 250000 });
     R.action('thieving', { id: oldId || slug(name), name, cat, level: lvl, time: 3, success: 0.6, stun: 3000, gold,
       table: null, outputs: [], loot: drops.filter(d => d[1] > 0).map(d => ({ item: d[0], qty: d[1], chance: d[2] })), art: { type: 'npc', color: c },
       xp: Math.round(6 + lvl * 1.25), rare });

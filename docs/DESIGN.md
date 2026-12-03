@@ -121,7 +121,7 @@ Each rank gives one small bonus from a four-step cycle, so a full line adds roug
 ## Thieving targets and skilling loadouts
 
 - Each Thieving target is named for what it carries (Seed Farmer: seeds and crops; Willow and Pine Lumberjacks: logs, bark, sap; Tunnel Miner: ores) and rolls a pool of 5 to 7 themed drops plus gold. Older target ids are kept so mastery carries over. Cards show the three most common drops and a "Possible drops" button lists everything with chances.
-- 47 of the 49 targets also have a unique rare item (`R.thievingUniques`) at `1 / (4000 + 250 x level)`. Each gives small skill-specific bonuses tied to the target's theme and can go in a passive slot or in a skilling loadout.
+- Every target has exactly one unique rare item and no target shares one. 47 are new (`R.thievingUniques`) at `1 / (4000 + 250 x level)`, with small skill-specific bonuses tied to the target's theme that can go in a passive slot or a skilling loadout. The three older rares are now one target each: Bandit's Lucky Coin (Bandit Lieutenant, 1 in 15,000), Kingsguard Signet (Royal Guard, 1 in 60,000) and Shadow Cloak (Shadow Broker, 1 in 40,000).
 - Every non-combat skill (including Farming) has a loadout of 3 slots (`S.loadouts[skill]`). Any item whose bonuses name that skill can be equipped there (tools and ammo excluded). Only the item's skill-specific bonuses apply from a loadout, never `:all` or combat-wide stats, and each copy can only be in one place.
 
 - Necromancy has been removed from the game, along with its items (bone dust, soul fragments, thrall sigils and so on) and every reference to it.
