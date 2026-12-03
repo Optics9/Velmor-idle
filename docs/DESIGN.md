@@ -10,7 +10,7 @@ There are 33 skills, grouped the way the plan groups them.
 | --- | --- |
 | Gathering | Mining, Woodcutting, Fishing, Farming, Foraging, Hunting, Archaeology, Astrology |
 | Production | Smithing, Crafting, Fletching, Runecrafting, Herblore, Cooking, Summoning, Enchanting, Construction, Firemaking, Alchemy, Jewelcrafting, Leatherworking |
-| Combat and utility | Attack, Strength, Defence, Ranged, Magic, Hitpoints, Prayer, Slayer, Thieving, Agility, Necromancy, Sailing |
+| Combat and utility | Attack, Strength, Defence, Ranged, Magic, Hitpoints, Prayer, Slayer, Thieving, Agility, Sailing |
 
 Every non-combat skill except Farming runs on one generic **action engine**. A skill is a data record. Its actions are data records with:
 
@@ -26,7 +26,7 @@ Skill-specific behaviour is expressed as data, never as per-item code:
 - **Farming** uses plots that grow in real time (so offline growth is exact).
 - **Astrology** produces no items. Each study gives insight (1 + floor(level/15), doubled by double chance) and may discover one of the constellation's 8 stars: the first study always does, then the chance is rareMult / (50 + 40 × stars found). Each linked skill has three bonuses of 5 ranks: XP (1 star), speed or a special combat bonus (3 stars), double chance or a second special (6 stars). Rank r costs base × r insight, base = (40 + 6 × level) × (1, 2, 3). Stardust is now a Mining resource (Starfall).
 - **Construction, Agility, Sailing** have one-time **upgrades** (rooms, obstacles, ship parts) that cost items and grant permanent modifiers.
-- **Summoning and Necromancy** make familiars and thralls that sit in companion slots and grant modifiers while they have charges.
+- **Summoning** makes familiars that sit in companion slots and grant modifiers while they have charges.
 - **Herblore** potions sit in a per-skill potion slot and grant modifiers while they have charges.
 - **Prayer** buries bones for XP and prayer points; prayers are toggled in combat.
 - **Slayer** is task-based and gates Slayer areas.
@@ -52,7 +52,7 @@ Skill-specific behaviour is expressed as data, never as per-item code:
 | Jewelcrafting: cut gems, rings, amulets | Combat, Enchanting |
 | Enchanting: enchanted jewellery | Combat and skilling (passive bonuses) |
 | Leatherworking: leather armour | Ranged combat |
-| Combat: bones, hides, souls, seeds, herbs, gems, rare gear | Prayer, Necromancy, Leatherworking, Farming, Herblore |
+| Combat: bones, hides, seeds, herbs, gems, rare gear | Prayer, Leatherworking, Farming, Herblore |
 | Thieving and Sailing: coins, exotic goods | Shop, Alchemy, Cooking |
 
 Higher tiers of production need inputs from more skills (for example top-tier robes need cloth, a cut gem and runes).
@@ -123,3 +123,5 @@ Each rank gives one small bonus from a four-step cycle, so a full line adds roug
 - Each Thieving target is named for what it carries (Seed Farmer: seeds and crops; Willow and Pine Lumberjacks: logs, bark, sap; Tunnel Miner: ores) and rolls a pool of 5 to 7 themed drops plus gold. Older target ids are kept so mastery carries over. Cards show the three most common drops and a "Possible drops" button lists everything with chances.
 - 47 of the 49 targets also have a unique rare item (`R.thievingUniques`) at `1 / (4000 + 250 x level)`. Each gives small skill-specific bonuses tied to the target's theme and can go in a passive slot or in a skilling loadout.
 - Every non-combat skill (including Farming) has a loadout of 3 slots (`S.loadouts[skill]`). Any item whose bonuses name that skill can be equipped there (tools and ammo excluded). Only the item's skill-specific bonuses apply from a loadout, never `:all` or combat-wide stats, and each copy can only be in one place.
+
+- Necromancy has been removed from the game, along with its items (bone dust, soul fragments, thrall sigils and so on) and every reference to it.

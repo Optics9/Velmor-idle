@@ -42,7 +42,7 @@ Systems:
   relic for every skill when all its actions reach 99.
 - Thieving has 11 areas and Archaeology 16 dig sites in 3 regions.
 - Tool slots, a potion slot per skill, two companion slots (Summoning
-  familiars and Necromancy thralls), three passive slots, set bonuses.
+  familiars), three passive slots, set bonuses.
 - Farming plots that grow in real time.
 - Astrology produces no items: studying a constellation earns insight and
   discovers its 8 stars over time, and insight buys permanent bonuses for the
@@ -64,7 +64,7 @@ js/data/registry.js    the content registry and validator
 js/data/gathering.js   Mining, Woodcutting, Fishing, Foraging, Hunting, Archaeology, Astrology, Farming
 js/data/production.js  Smithing, Crafting, Fletching, Runecrafting, Herblore, Cooking, Summoning,
                        Enchanting, Construction, Firemaking, Alchemy, Jewelcrafting, Leatherworking
-js/data/utility.js     combat skills, Prayer, Magic, Slayer, Thieving, Agility, Sailing, Necromancy
+js/data/utility.js     combat skills, Prayer, Magic, Slayer, Thieving, Agility, Sailing
 js/data/combat.js      monsters, areas, dungeons, bosses, boss gear, Slayer shop
 js/data/meta.js        mastery milestones, skill mastery tiers and buffs, relics, shop, achievements
 css/finish.css         detailed finish: bevels, textures, gilded trims, motion (layered on style.css)

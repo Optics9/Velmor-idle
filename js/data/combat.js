@@ -35,8 +35,6 @@
     pick(R.GEMS, g => g.level).forEach(g => d.push({ item: g.rough, qty: [1, 1], chance: 0.015 }));
     pick(R.RUNES, r => r.level).forEach(r => d.push({ item: r.rune, qty: [3, 12], chance: 0.08 }));
     pick(R.HIDES, h => h.level).slice(-1).forEach(h => d.push({ item: h.hide, qty: [1, 2], chance: 0.05 }));
-    d.push({ item: 'soul_fragment', qty: [1, 2], chance: 0.05 });
-    if (l >= 55) d.push({ item: 'greater_soul', qty: [1, 1], chance: 0.012 });
     if (l >= 30) d.push({ item: R.TREES[Math.min(13, Math.floor(l / 8))].id + '_seed', qty: [1, 1], chance: 0.006 });
     return d.concat(extra || []);
   }
@@ -143,13 +141,13 @@
       monsters: [['Wyrmling', 45, 'wyrm', '#3a8a5a', 'melee', 'ranged'], ['Nest Guardian', 52, 'wyrm', '#b0482a', 'magic', 'melee'], ['Elder Wyrm', 60, 'hydra', '#6a3a2a', 'melee', 'magic']] },
     { id: 'shadow_rift', name: 'Shadow Rift', slayerReq: 65, extra: [{ item: 'shadow_hide', qty: [1, 2], chance: 0.06 }, { item: 'shadow_fang', qty: [1, 1], chance: 0.03 }, { item: 'void_crystal', qty: [1, 1], chance: 0.02 }],
       monsters: [['Shadow Stalker', 68, 'wolf', '#3a3248', 'melee', 'magic'], ['Rift Wraith', 74, 'spirit', '#6a5a8a', 'magic', 'melee'], ['Void Spawn', 80, 'eye', '#4a2a6a', 'magic', 'ranged']] },
-    { id: 'abyssal_depths', name: 'Abyssal Depths', slayerReq: 85, extra: [{ item: 'abyssal_bones', qty: [1, 2], chance: 0.1 }, { item: 'greater_soul', qty: [1, 1], chance: 0.04 }, { item: 'void_ore', qty: [1, 3], chance: 0.06 }],
+    { id: 'abyssal_depths', name: 'Abyssal Depths', slayerReq: 85, extra: [{ item: 'abyssal_bones', qty: [1, 2], chance: 0.1 }, { item: 'void_ore', qty: [1, 3], chance: 0.06 }],
       monsters: [['Abyssal Demon', 88, 'demon', '#6a1a3a', 'melee', 'ranged'], ['Abyssal Watcher', 93, 'eye', '#2a1a3a', 'magic', 'melee'], ['Abyssal Leviathan', 99, 'serpent', '#1a2a4a', 'ranged', 'magic', { hpMult: 1.3 }]] },
-    { id: 'crypt_of_whispers', name: 'Crypt of Whispers', slayerReq: 25, extra: [{ item: 'big_bones', qty: [1, 2], chance: 0.1 }, { item: 'soul_fragment', qty: [1, 3], chance: 0.08 }],
+    { id: 'crypt_of_whispers', name: 'Crypt of Whispers', slayerReq: 25, extra: [{ item: 'big_bones', qty: [1, 2], chance: 0.1 }],
       monsters: [['Crypt Shade', 30, 'spirit', '#5a5a7a', 'magic', 'melee'], ['Bone Knight', 35, 'humanoid', '#e9e2d0', 'melee', 'magic'], ['Crypt Lord', 40, 'king', '#4a3a5a', 'magic', 'ranged']] },
     { id: 'gargoyle_spire', name: 'Gargoyle Spire', slayerReq: 50, extra: [{ item: 'large_geode', qty: [1, 1], chance: 0.02 }, { item: 'platinum_ore', qty: [1, 2], chance: 0.05 }],
       monsters: [['Gargoyle', 55, 'golem', '#6a6a72', 'melee', 'ranged'], ['Stone Watcher', 60, 'eye', '#8a8a92', 'magic', 'melee'], ['Spire Guardian', 66, 'king', '#5a5a62', 'melee', 'magic']] },
-    { id: 'demon_pit', name: 'Demon Pit', slayerReq: 75, extra: [{ item: 'ashen_bones', qty: [1, 2], chance: 0.08 }, { item: 'greater_soul', qty: [1, 1], chance: 0.03 }, { item: 'sulfur', qty: [2, 5], chance: 0.1 }],
+    { id: 'demon_pit', name: 'Demon Pit', slayerReq: 75, extra: [{ item: 'ashen_bones', qty: [1, 2], chance: 0.08 }, { item: 'sulfur', qty: [2, 5], chance: 0.1 }],
       monsters: [['Pit Fiend', 78, 'demon', '#a02a1a', 'melee', 'magic'], ['Hellhound', 82, 'wolf', '#6a1a1a', 'melee', 'ranged', { eye: '#ffb03a' }], ['Pit Lord', 86, 'demon', '#5a0a1a', 'magic', 'ranged', { hpMult: 1.2 }]] },
     { id: 'celestial_breach', name: 'Celestial Breach', slayerReq: 95, extra: [{ item: 'celestial_bones', qty: [1, 1], chance: 0.06 }, { item: 'golden_stardust', qty: [1, 3], chance: 0.08 }],
       monsters: [['Fallen Star', 102, 'spirit', '#fff6c8', 'magic', 'melee'], ['Breach Horror', 108, 'eye', '#c56cf0', 'magic', 'ranged'], ['Eclipse Wyrm', 114, 'wyrm', '#2a2a4a', 'melee', 'magic', { hpMult: 1.3 }]] },
@@ -195,7 +193,7 @@
       gear: () => [].concat(uniqueSet('Barrowguard', 'melee', 25, '#8a8578', '#c9a24a', { dr: 3, meleeDmg: 6 }),
         [weapon('Barrow Blade', 'longsword', 'melee', 25, '#c8ccd2', '#5a5a4a', { acc: 40, str: 44 }, 2600), jewel('Barrow Signet', 'ring', 'ring', '#8a8578', '#3fae4b', { acc: 8, def: 6 }, { 'xp:prayer': 5 }, 'Ring: +5% Prayer XP.'),
           pet('Crypt Pup', '#e9e2d0', { 'xp:prayer': 3 }, '+3% Prayer XP.')]),
-      reward: { gold: [2000, 6000], items: [{ item: 'big_bones', qty: [5, 15], chance: 1 }, { item: 'soul_fragment', qty: [5, 15], chance: 1 }, { item: 'rough_sapphire', qty: [1, 3], chance: 0.3 }] } },
+      reward: { gold: [2000, 6000], items: [{ item: 'big_bones', qty: [5, 15], chance: 1 }, { item: 'rough_sapphire', qty: [1, 3], chance: 0.3 }] } },
     { id: 'bandit_fortress', name: 'Bandit Fortress', level: 40, c: '#6a4a2a',
       mobs: [['Bandit Grunt', 28, 'humanoid', '#6a4a2a', 'melee', 'magic'], ['Bandit Marksman', 32, 'humanoid', '#4a5a3a', 'ranged', 'melee'], ['Bandit Hexer', 36, 'humanoid', '#5a3a6a', 'magic', 'ranged']],
       boss: ['Bandit Warlord', 45, 'humanoid', '#8a2a2a', 'melee', 'ranged', { hpMult: 3, dmgMult: 1.2, boss: true }],
@@ -228,7 +226,7 @@
           weapon('Crown-Breaker', 'longsword', 'melee', 100, '#c8a8ff', '#2a2232', { acc: 320, str: 360 }, 2600),
           jewel('Hollow Crown', 'crown', 'helmet', '#d9b44a', '#5a3a8a', { def: 120, rdef: 100, mdef: 100, acc: 20, racc: 20, macc: 20 }, { 'xp:all': 2 }, 'Helmet: +2% XP in every skill.'),
           pet('Throne Raven', '#2a2232', { 'rare:all': 5 }, '+5% rare drop chance in every skill.')]),
-      reward: { gold: [90000, 200000], items: [{ item: 'relic_fragment', qty: [3, 8], chance: 1 }, { item: 'greater_soul', qty: [2, 6], chance: 1 }, { item: 'rough_onyx', qty: [1, 3], chance: 0.4 }] } },
+      reward: { gold: [90000, 200000], items: [{ item: 'relic_fragment', qty: [3, 8], chance: 1 }, { item: 'rough_onyx', qty: [1, 3], chance: 0.4 }] } },
     { id: 'starfall_sanctum', name: 'Starfall Sanctum', level: 110, c: '#f2e27a',
       mobs: [['Astral Sentinel', 105, 'golem', '#e6f0ff', 'melee', 'magic'], ['Star Seraph', 110, 'bird', '#fff6c8', 'ranged', 'ranged'], ['Void Herald', 115, 'demon', '#4a2a6a', 'magic', 'melee']],
       boss: ['The Eclipse Titan', 125, 'golem', '#1a1420', 'magic', 'ranged', { hpMult: 4, dmgMult: 1.35, boss: true, color2: '#f2e27a' }],
@@ -277,7 +275,7 @@
   I('Huntmaster\'s Charm', 'charm', '#a02a3a', '#ffd76a', 25000, { cat: 'Slayer', equip: { slot: 'passive', mods: { slayerDmg: 6, 'xp:slayer': 5 } }, req: { slayer: 70 }, desc: 'Passive: +6% damage on task, +5% Slayer XP.' });
   R.slayerShop = [
     { item: 'slayer_helm', cost: 1500 }, { item: 'slayers_ring', cost: 3000 }, { item: 'slayer_cape', cost: 5000 }, { item: 'reinforced_slayer_helm', cost: 12000 },
-    { item: 'huntmasters_charm', cost: 20000 }, { item: 'greater_soul', cost: 60 }, { item: 'treasure_map', cost: 800 }, { item: 'supercompost', cost: 20 },
+    { item: 'huntmasters_charm', cost: 20000 }, { item: 'treasure_map', cost: 800 }, { item: 'supercompost', cost: 20 },
   ];
   R.SLAYER_TIERS = [
     { id: 'easy', name: 'Easy', minLevel: 1, maxLevel: 35, qty: [10, 25], coins: 3 },

@@ -105,21 +105,21 @@
       else F('Brewed Expert', 'bandBoost', BANDS.map(() => 10), v => `Complete 10 harvests of the tier's level band with a potion active.`);
       if (fam || s === 'summoning') {
         if (s === 'summoning') {
-          L('Pack Leader', 'famCharges', [50, 500, 2500, 10000, 40000, 150000], v => `Have familiars and thralls spend ${v.toLocaleString()} charges working for you.`);
-          L('Menagerie', 'famDistinct', [1, 3, 6, 10, 15, familiars.length].map(v => Math.min(v, familiars.length)), v => `Put ${v} different familiar${v > 1 ? 's or thralls' : ' or thrall'} to work.`);
-          L('Bonded', 'famSkills', [1, 3, 6, 10, 15, 22], v => `Have familiars or thralls work in ${v} different skill${v > 1 ? 's' : ''}.`);
+          L('Pack Leader', 'famCharges', [50, 500, 2500, 10000, 40000, 150000], v => `Have familiars spend ${v.toLocaleString()} charges working for you.`);
+          L('Menagerie', 'famDistinct', [1, 3, 6, 10, 15, familiars.length].map(v => Math.min(v, familiars.length)), v => `Put ${v} different familiar${v > 1 ? 's' : ''} to work.`);
+          L('Bonded', 'famSkills', [1, 3, 6, 10, 15, 22], v => `Have familiars work in ${v} different skill${v > 1 ? 's' : ''}.`);
           B('Swift Binding', 'preserve', [2, 4, 7, 10, 14, 20], v => `Have at least +${v}% chance to preserve Summoning materials from gear, potions and upgrades.`);
           F('Brewed Binding', 'fullKit', [5, 50, 250, 1000, 4000, 15000], v => `Complete ${v.toLocaleString()} Summoning actions with a potion and a familiar both active.`);
           F('Variety Pack', 'kitActs', [1, 3, 6, 10, 15, 20], v => v === 1 ? `Complete a Summoning action with a potion and a familiar both active.` : `Complete ${v} different Summoning actions with a potion and a familiar both active.`);
           F('Lucky Binding', 'kitRares', [1, 2, 4, 8, 15, 30], v => `Create ${v} doubled Summoning batch${v > 1 ? 'es' : ''} with a potion and a familiar both active.`);
           F('Band Binder', 'bandKit', BANDS.map(() => 50), v => `Complete 50 Summoning actions of the tier's level band with a potion and a familiar active.`);
         } else {
-          F('Companionship', 'companion', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} with ${an(nm)} familiar or thrall helping.`);
+          F('Companionship', 'companion', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} with ${an(nm)} familiar helping.`);
           F('Fully Equipped', 'fullKit', [5, 50, 250, 1000, 4000, 15000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} with ${sk.tool ? 'a potion, a companion and a tool all' : 'a potion and a companion both'} active.`);
           F('Kit Variety', 'kitActs', (n ? [1, 3, 6, 10, 15, 20].map(v => Math.min(v, n)) : [1, 2, 3, 4, 5, 6]), v => v === 1 ? `Fully equip for ${an(nm)} ${n ? 'action' : 'crop'}.` : `Fully equip for ${v} different ${nm} ${n ? 'actions' : 'crops'}.`);
           F('Lucky Kit', 'kitRares', [1, 2, 4, 8, 15, 30], v => `Get ${v} doubled or rare reward${v > 1 ? 's' : ''} in ${nm} while fully equipped.`);
           F('Band Expert', 'bandKit', BANDS.map(() => n ? 50 : 10), v => `Complete ${n ? 50 : 10} ${nm} ${unit} of the tier's level band fully equipped.`);
-          F('Charges Spent', 'famUse', [25, 250, 1250, 5000, 20000, 75000], v => `Have ${nm} familiars or thralls spend ${v.toLocaleString()} charges.`);
+          F('Charges Spent', 'famUse', [25, 250, 1250, 5000, 20000, 75000], v => `Have ${nm} familiars spend ${v.toLocaleString()} charges.`);
           F('Away Team', 'offKit', [5, 50, 250, 1000, 4000, 12000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} fully equipped while you are away.`);
         }
       } else {
@@ -165,7 +165,7 @@
     archaeology: 'Lens of Ages', astrology: 'Orrery of Velmor', smithing: 'Anvil of Dawn', crafting: 'Loom of Threads Unseen', fletching: 'Windsong Quiver',
     runecrafting: 'Prime Rune', herblore: 'Panacea Vial', cooking: 'Everwarm Hearth', summoning: 'Binding Circle', enchanting: 'Wellspring Gem', construction: 'Cornerstone',
     firemaking: 'Undying Flame', alchemy: 'Grand Alembic', jewelcrafting: 'Facet of Perfection', leatherworking: 'Tanner\'s Legacy', thieving: 'Masterkey', agility: 'Windstep Sigil',
-    sailing: 'Lodestar', necromancy: 'Crown of Whispers', prayer: 'Saint\'s Reliquary', magic: 'Archmage\'s Codex',
+    sailing: 'Lodestar', prayer: 'Saint\'s Reliquary', magic: 'Archmage\'s Codex',
   };
   for (const s of R.masterySkills) {
     R.relics[s] = { id: s + '_relic', name: RELIC_NAMES[s] || (R.skills[s].name + ' Relic'),
@@ -184,7 +184,7 @@
     { id: 'swift_boots', name: 'Swift Boot Laces', cat: 'Skilling', desc: 'Every non-combat skill is 2% faster.', cost: () => 2000000, max: 1, mods: { 'speed:all': 2 }, icon: 'agility' },
     { id: 'merchant_ledger', name: 'Merchant\'s Ledger', cat: 'General', desc: '+5% gold from every source.', cost: () => 1000000, max: 1, mods: { 'gold:all': 5 }, icon: 'gold' },
     { id: 'extra_potion', name: 'Potion Belt', cat: 'Skilling', desc: 'Potions last 25% longer.', cost: () => 750000, max: 1, mods: { potionCharges: 25 }, icon: 'herblore' },
-    { id: 'companion_bond', name: 'Companion Bond', cat: 'Skilling', desc: 'Familiars and thralls have a 20% chance to not use a charge.', cost: () => 1250000, max: 1, mods: { familiarSave: 20 }, icon: 'summoning' },
+    { id: 'companion_bond', name: 'Companion Bond', cat: 'Skilling', desc: 'Familiars have a 20% chance to not use a charge.', cost: () => 1250000, max: 1, mods: { familiarSave: 20 }, icon: 'summoning' },
   ];
   // items for sale: [item, price]
   R.shopItems = [['vial', 4], ['feather', 3], ['compost', 30], ['bronze_pickaxe', 50], ['bronze_hatchet', 50], ['bronze_harpoon', 50], ['bronze_sickle', 50], ['bronze_trowel', 50], ['bronze_trap', 50],
@@ -207,7 +207,7 @@
     attack: ['smithing/Smelting', 'cooking/Fish'], strength: ['cooking/Meat', 'herblore/Combat Potions'], defence: ['smithing/Smelting', 'leatherworking/Tanning'],
     hitpoints: ['cooking/Fish', 'foraging/Berries'], ranged: ['fletching/Arrows', 'leatherworking/Tanning'], magic: ['runecrafting/Runes', 'crafting/Staves'],
     prayer: ['foraging/Flowers', 'construction/Masonry'], slayer: ['herblore/Combat Potions', 'fletching/Bolts'], thieving: ['leatherworking/Tanning', 'jewelcrafting/Gem Cutting'],
-    agility: ['cooking/Stews', 'leatherworking/Tanning'], sailing: ['construction/Planks', 'smithing/Smelting'], necromancy: ['foraging/Mushrooms', 'runecrafting/Runes'],
+    agility: ['cooking/Stews', 'leatherworking/Tanning'], sailing: ['construction/Planks', 'smithing/Smelting'],
   };
   const SHOP_LINE = {
     mining: 'Tempered Picks', woodcutting: 'Honed Axes', fishing: 'Sturdy Tackle', foraging: 'Gatherer\'s Satchel', hunting: 'Tracker\'s Kit', archaeology: 'Fine Brushes',
@@ -215,7 +215,7 @@
     jewelcrafting: 'Steady Loupes', leatherworking: 'Tanner\'s Vats', cooking: 'Seasoned Pans', herblore: 'Clean Vials', summoning: 'Bound Circles', enchanting: 'Resonant Wands',
     construction: 'Sound Tools', firemaking: 'Dry Tinder', alchemy: 'Pure Crucibles', attack: 'Weapon Drills', strength: 'Heavy Training', defence: 'Shield Drills',
     hitpoints: 'Hearty Rations', ranged: 'Fletched Sights', magic: 'Attuned Focus', prayer: 'Quiet Shrines', slayer: 'Hunter\'s Notes', thieving: 'Light Fingers',
-    agility: 'Trail Shoes', sailing: 'Tarred Rigging', necromancy: 'Grave Wards',
+    agility: 'Trail Shoes', sailing: 'Tarred Rigging',
   };
   // what each rank gives, in turn (rank 1 gives the first, rank 2 the second, ...)
   const SHOP_MODS = {

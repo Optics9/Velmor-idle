@@ -167,8 +167,7 @@
       if (rnd() * 100 < G.mod('familiarSave')) return;
       c.qty--; S.stats.famCharges = (S.stats.famCharges || 0) + 1; (S.stats.famUsed = S.stats.famUsed || {})[c.id] = 1;
       const fb = S.stats.famBySkill = S.stats.famBySkill || {}; fb[ctx] = (fb[ctx] || 0) + 1;
-      const src = R.actionIndex.summoning[c.id] ? 'summoning' : R.actionIndex.necromancy[c.id] ? 'necromancy' : null;
-      if (src) G.addXp(src, Math.round(3 + R.actionIndex[src][c.id].level * 0.2));
+      if (R.actionIndex.summoning[c.id]) G.addXp('summoning', Math.round(3 + R.actionIndex.summoning[c.id].level * 0.2));
       if (c.qty <= 0) { S.companions[i] = null; G.emit('toast', { kind: 'warn', text: `${it.name} has no charges left` }); }
     });
   };
@@ -803,6 +802,16 @@
     S.bankOrder = S.bankOrder.filter(id => R.items[id] && S.bank[id] > 0);
     for (const id in S.bank) if (!R.items[id] || !S.bankOrder.includes(id)) delete S.bank[id];
     if (S.active && S.active.type === 'skill' && !G.action(S.active.skill, S.active.action)) S.active = null;
+    // Necromancy was removed: drop its skill, mastery, achievements, and any removed item the save still holds
+    for (const k of ['skills', 'mastery']) for (const sk in S[k]) if (!R.skills[sk]) delete S[k][sk];
+    for (const k of ['perSkill', 'famBySkill']) for (const sk in (S.stats[k] || {})) if (!R.skills[sk]) delete S.stats[k][sk];
+    for (const sk in (S.stats.gained || {})) if (!R.items[sk]) delete S.stats.gained[sk];
+    for (const id in (S.found || {})) if (!R.items[id]) delete S.found[id];
+    S.companions = (S.companions || []).map(c => (c && R.items[c.id] ? c : null));
+    for (const sl in S.equip) if (S.equip[sl] && !R.items[S.equip[sl]]) S.equip[sl] = null;
+    for (const sk in S.tools) if (!R.items[S.tools[sk]]) delete S.tools[sk];
+    for (const sk in S.potions) if (!S.potions[sk] || !R.skills[sk]) delete S.potions[sk];
+    for (const sk in (S.skillShop || {})) if (!R.skillShop[sk]) delete S.skillShop[sk];
     for (const s in S.loadouts) { if (!R.skills[s]) { delete S.loadouts[s]; continue; } S.loadouts[s] = (S.loadouts[s] || []).map(id => (id && R.items[id] ? id : null)); }
     return S;
   }

@@ -1,5 +1,5 @@
 /* Velmor Idle - combat and utility skills content:
- * Attack, Strength, Defence, Ranged, Magic, Hitpoints, Prayer, Slayer, Thieving, Agility, Necromancy, Sailing. */
+ * Attack, Strength, Defence, Ranged, Magic, Hitpoints, Prayer, Slayer, Thieving, Agility, Sailing. */
 (function () {
   'use strict';
   const { slug } = R;
@@ -23,7 +23,7 @@
   R.BONES = [['Bones', '#e9e2d0', 1, 5], ['Big Bones', '#d8ccb0', 15, 15], ['Wyrm Bones', '#b0a080', 30, 40], ['Frost Bones', '#d8eef4', 45, 60], ['Drowned Bones', '#8aa0a0', 55, 80],
     ['Ashen Bones', '#6a6a6a', 65, 110], ['Abyssal Bones', '#5a3a6a', 75, 150], ['Giant Bones', '#efe6cc', 82, 180], ['Celestial Bones', '#f6f0ff', 95, 260]];
   R.BONES.forEach(([name, c, lvl, xp]) => {
-    const id = I(name, 'bones', c, null, Math.round(2 + xp / 3), { cat: 'Bones', desc: `Bury for ${xp} Prayer XP and ${Math.round(xp / 5)} prayer points, or grind into dust for Necromancy.`, prayerPoints: Math.round(xp / 5) });
+    const id = I(name, 'bones', c, null, Math.round(2 + xp / 3), { cat: 'Bones', desc: `Bury for ${xp} Prayer XP and ${Math.round(xp / 5)} prayer points.`, prayerPoints: Math.round(xp / 5) });
     R.action('prayer', { id: 'bury_' + id, name: 'Bury ' + name, cat: 'Bones', sub: 'Bones', level: lvl, time: 1.5, inputs: { [id]: 1 }, outputs: [], xp, prayerPoints: Math.round(xp / 5) });
   });
   R.prayers = [
@@ -167,8 +167,8 @@
       ['Assassin\'s Shadow Step', 'boots', '#2a2232', '#6a5a8a', { 'speed:agility': 3, 'success:agility': 3 }]],
     [null, 'Smuggler King', 99, 'Shadow Market', '#4a2a2a', [280, 850], [['velvet_purse', 1, 0.06], ['pirate_doubloon', 2, 0.05], ['storm_pearl', 1, 0.02], ['comet_shard', 1, 0.01], ['pirate_cache', 1, 0.01], ['leviathan_hoard', 1, 0.001]],
       ['Smuggler King\'s Compass', 'compass', '#c9a24a', '#4a2a2a', { 'rare:sailing': 20, 'double:sailing': 3 }]],
-    [null, 'Shadow Broker', 105, 'Shadow Market', '#2a2232', [400, 1200], [['velvet_purse', 1, 0.06], ['soul_fragment', 2, 0.05], ['spectral_essence', 1, 0.03], ['ducal_seal', 1, 0.02], ['greater_soul', 1, 0.01], ['shadow_cloak', 1, 0.0005]],
-      ['Broker\'s Whispering Skull', 'skull', '#e9e2d0', '#6a5a8a', { 'xp:necromancy': 4, 'double:necromancy': 3 }]],
+    [null, 'Shadow Broker', 105, 'Shadow Market', '#2a2232', [400, 1200], [['velvet_purse', 1, 0.06], ['forged_papers', 2, 0.05], ['guild_key', 1, 0.03], ['ducal_seal', 1, 0.02], ['jewelled_brooch', 1, 0.01], ['shadow_cloak', 1, 0.0005]],
+      ['Broker\'s Black Ledger', 'scroll', '#2a2232', '#8a5cf0', { 'success:thieving': 3, 'xp:thieving': 4 }]],
     // Starfall Observatory
     [null, 'Stargazer', 82, 'Starfall Observatory', '#8fb0ff', [150, 450], [['stardust', 4, 0.12], ['astral_rune', 4, 0.08], ['glass_orb', 1, 0.03], ['starbloom', 1, 0.03], ['lens', 1, 0.02], ['spellbook_page', 1, 0.01]],
       ['Stargazer\'s Brass Sextant', 'compass', '#c9a24a', '#8fb0ff', { 'speed:astrology': 3, 'xp:astrology': 3 }]],
@@ -247,31 +247,6 @@
   [1, 2, 3].forEach(t => R.upgrade('sailing', { id: 'cargo_' + t, name: `Cargo Hold ${['I', 'II', 'III'][t - 1]}`, group: 'Cargo', level: 20 + t * 25, requires: t > 1 ? 'cargo_' + (t - 1) : null,
     costs: { gold: 3000 * t * t, items: { [R.TREES[3 + t * 3].id + '_plank']: 50 * t, [R.METALS[2 + t * 3].id + '_bar']: 20 * t } }, mods: { 'double:sailing': 5 }, xp: 500 * t }));
   R.upgrade('sailing', { id: 'crows_nest', name: 'Crow\'s Nest', group: 'Rigging', level: 40, costs: { gold: 20000, items: { lens: 2, frostyew_plank: 40, rope: 30 } }, mods: { 'rare:sailing': 30 }, xp: 2000 });
-
-  // ------------------------------------------------------------- NECROMANCY
-  SK = 'necromancy';
-  R.skill({ id: 'necromancy', name: 'Necromancy', group: 'Utility', kind: 'produce', layout: 'recipes', bg: 'bg-arcane', verb: 'Perform', desc: 'Grind bones and bind souls into thrall sigils: combat companions that fight beside you.',
-    cats: ['Rituals', 'Thralls'] });
-  I('Soul Fragment', 'soul', '#9fdcf5', null, 25, { cat: 'Souls', desc: 'Dropped by slain monsters. Necromancy binds them.' });
-  I('Greater Soul', 'soul', '#c8a8ff', null, 120, { cat: 'Souls', desc: 'A powerful soul from strong monsters.' });
-  [['Bone Dust', { bones: 2 }, 1], ['Coarse Bone Dust', { big_bones: 1 }, 15], ['Wyrmbone Dust', { wyrm_bones: 1 }, 30], ['Frostbone Dust', { frost_bones: 1 }, 45], ['Ashbone Dust', { ashen_bones: 1 }, 65],
-    ['Necrotic Ink', { bone_dust: 3, kraken_ink: 1 }, 40], ['Spectral Essence', { soul_fragment: 2, death_rune: 2 }, 35], ['Soul Lantern', { lantern: 1, greater_soul: 1 }, 70], ['Ectoplasm', { soul_fragment: 3, ghostcap: 1 }, 25]].forEach(([name, inputs, lvl]) => {
-    const id = I(name, name.includes('Dust') ? 'ash' : name.includes('Lantern') ? 'lantern' : 'vialc', name.includes('Wyrm') ? '#b0a080' : name.includes('Frost') ? '#d8eef4' : name.includes('Ash') ? '#6a6a6a' : name.includes('Ink') ? '#1a1a2a' : '#9fdcf5', null, 1, { cat: 'Necromancy', desc: 'A necromantic material.' });
-    R.action('necromancy', { id, name, cat: 'Rituals', sub: 'Rituals', level: lvl, time: 2.5, inputs, outputs: [{ item: id, qty: 1 }] });
-    R.items[id].sell = Math.round(inVal(inputs) * 1.3 + 2);
-  });
-  const THRALLS = [['Skeletal Thrall', { meleeDmg: 4 }], ['Ghostly Archer', { rangedDmg: 4 }], ['Spectral Mage', { magicDmg: 4 }], ['Bone Guardian', { dr: 3 }], ['Wraith Lord', { meleeDmg: 3, rangedDmg: 3, magicDmg: 3, lifesteal: 2 }]];
-  [['Lesser', 1, 'bone_dust', 'soul_fragment'], ['Greater', 2, 'necrotic_ink', 'spectral_essence'], ['Ancient', 3, 'ashbone_dust', 'soul_lantern']].forEach(([tier, t, a, b], ti) => {
-    THRALLS.forEach(([name, mods], i) => {
-      const m = {}; for (const k in mods) m[k] = mods[k] * t;
-      const id = I(`${tier} ${name} Sigil`, 'sigil', ['#9fdcf5', '#c8a8ff', '#ffd76a'][ti], null, 1, { cat: 'Thralls', familiar: { skill: 'combat', mods: m }, desc: 'Combat companion: uses a charge per attack.' });
-      const inputs = { [a]: 2 + i, [b]: 1 + Math.floor(i / 2) };
-      R.action('necromancy', { id, name: `${tier} ${name} Sigil`, cat: 'Thralls', sub: tier, level: Math.min(110, 5 + i * 6 + ti * 35), time: 3, inputs, outputs: [{ item: id, qty: 20 }] });
-      R.items[id].sell = Math.max(1, Math.round(inVal(inputs) * 1.2 / 20));
-    });
-  });
-  I('Gravecaller\'s Skull', 'skull', '#e9e2d0', '#9fdcf5', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'double:necromancy': 5, lifesteal: 2 } }, desc: 'Passive: +5% double Necromancy output, 2% lifesteal in combat.' });
-  R.actions.necromancy.forEach(a => { a.rare = [{ item: 'gravecallers_skull', chance: 1 / 20000 }]; });
 
   // descriptions for the Thieving uniques (written here, once every skill is registered)
   const nm = s => (R.skills[s] ? R.skills[s].name : s);

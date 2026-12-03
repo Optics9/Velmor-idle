@@ -931,7 +931,6 @@
     leatherworking: () => ITEM.leather('#a5703f'),
     thieving: () => `<path d="M8 26 C16 18 26 22 32 26 C38 22 48 18 56 26 C54 36 46 40 38 36 L32 32 L26 36 C18 40 10 36 8 26 Z" fill="#33363c" stroke="#111" stroke-width="2"/><ellipse cx="20" cy="29" rx="4" ry="2.5" fill="#e9e2d0"/><ellipse cx="44" cy="29" rx="4" ry="2.5" fill="#e9e2d0"/>`,
     agility: () => `<circle cx="38" cy="12" r="6" fill="#e9c4a0"/><path d="M36 18 L30 34 L40 44 L36 58 M30 34 L18 42 L10 38 M34 24 L48 28 L54 22 M30 26 L20 22" stroke="#3fae4b" stroke-width="5" stroke-linecap="round" fill="none"/>`,
-    necromancy: () => ITEM.soul('#9fdcf5'),
     sailing: () => `<path d="M8 44 L56 44 L48 56 L16 56 Z" fill="#6a4a2a"/><path d="M32 8 L32 44" stroke="#4a3420" stroke-width="3"/><path d="M34 10 C50 18 52 32 34 40 Z" fill="#efe6cc"/><path d="M30 14 C20 22 20 34 30 40 Z" fill="#e0d6b8"/>`,
     bank: () => ITEM.chest('#8a5a2c'),
     shop: () => ITEM.coin(),
