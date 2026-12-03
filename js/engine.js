@@ -255,6 +255,7 @@
     const table = ok.map((g, i) => ({ item: g.rough, weight: Math.pow(0.62, i) * 100 }));
     return weighted(table).item;
   }
+  G.lootShare = (a, l) => a.pick ? l.chance / (a.loot.reduce((t, x) => t + x.chance, 0) || 1) : l.chance;
   G.weighted = weighted; G.randomGem = randomGem;
 
   // ------------------------------------------------------------- equipment
@@ -423,11 +424,21 @@
       (a.outputs || []).forEach(o => out.push([o.item, o.qty * dbl * (crit ? 2 : 1) + (ms.extra || 0)]));
     }
     if (a.table) { const e = weighted(a.table); out.push([e.item === 'gem' ? randomGem(G.level(sk)) : e.item, ri(e.qty[0], e.qty[1]) * dbl]); }
-    (a.loot || []).forEach(l => { if (rnd() < l.chance) out.push([l.item === 'gem' ? randomGem(G.level(sk)) : l.item, l.qty * dbl, false, l.chance <= 0.005]); });
+    // pick-style actions (Thieving): one roll decides rare or common, then one weighted roll picks the common drop
+    let rareHit = false;
+    if (a.pick) {
+      const rmm = G.rareMult(a, ctx);
+      for (const r of (a.rare || [])) if (rnd() < r.chance * rmm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); rareHit = true; break; }
+      if (!rareHit && a.loot && a.loot.length) {
+        const l = weighted(a.loot.map(x => Object.assign({}, x, { weight: x.chance })));
+        out.push([l.item, l.qty * dbl, false, l.chance <= 0.005]);
+      }
+    }
+    if (!a.pick) (a.loot || []).forEach(l => { if (rnd() < l.chance) out.push([l.item === 'gem' ? randomGem(G.level(sk)) : l.item, l.qty * dbl, false, l.chance <= 0.005]); });
     (a.extra || []).forEach(l => { if (rnd() < l.chance * G.rareMult(a, ctx) ** 0.5) out.push([l.item, l.qty || 1, false, l.chance <= 0.005]); });
     if (a.gem && rnd() < 0.01 * G.rareMult(a, ctx)) out.push([randomGem(G.level(sk)), 1]);
     const rm = G.rareMult(a, ctx);
-    (a.rare || []).forEach(r => { if (rnd() < r.chance * rm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); } });
+    if (!a.pick) (a.rare || []).forEach(r => { if (rnd() < r.chance * rm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); } });
     const rareFound = out.filter(o => o[2] || o[3]).length;
     if (a.gold) G.addGold(ri(a.gold[0], a.gold[1]) * G.goldMult(sk, ctx));
     for (const [id, q, force] of out) {

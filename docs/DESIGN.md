@@ -126,3 +126,4 @@ Each rank gives one small bonus from a four-step cycle, so a full line adds roug
 
 - Necromancy has been removed from the game, along with its items (bone dust, soul fragments, thrall sigils and so on) and every reference to it.
 - Thieving common drops are materials for other skills, tiered by target level (logs, ores, bars, hides, runes and so on). Low-level targets give low-level materials and harder targets give higher-level ones. Sellable stolen goods are uncommon finds, and each target keeps a single unique.
+- Thieving drop mechanic: a successful pickpocket makes one roll for the unique rare, and if that misses it makes a single weighted roll for one common item. The listed chances are each item's share of that roll, so they add up to 100%.

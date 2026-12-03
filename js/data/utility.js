@@ -223,7 +223,7 @@
     }
     R.action('thieving', { id: oldId || slug(name), name, cat, level: lvl, time: 3, success: 0.6, stun: 3000, gold,
       table: null, outputs: [], loot: (MATS[name] || drops).filter(d => d[1] > 0).map(d => ({ item: d[0], qty: d[1], chance: d[2] })), art: { type: 'npc', color: c },
-      xp: Math.round(6 + lvl * 1.25), rare });
+      xp: Math.round(6 + lvl * 1.25), rare, pick: true });
   });
   I('Bandit\'s Lucky Coin', 'coin2', '#f2c443', '#2a2a2a', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'success:thieving': 4, 'gold:thieving': 10 } }, desc: 'Passive: +4% Thieving success, +10% Thieving gold.' });
   I('Shadow Cloak', 'cape', '#2a2232', '#6a5a8a', 0, { cat: 'Rare', rare: true, equip: { slot: 'cape', stats: { def: 20, rdef: 20, mdef: 20 }, req: { thieving: 50 }, mods: { 'success:thieving': 5, 'speed:thieving': 5 } }, desc: 'Cape: +5% Thieving success and speed.' });

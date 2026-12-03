@@ -407,10 +407,10 @@
     const row = (id, qty, ch, rare) => { const f = G.S.found[id];
       return `<div class="drop-row ${rare ? 'rare' : ''}">${islot(id, null, { unfound: rare && !f })}<div class="lo-t"><b>${esc(iname(id))}</b>${rare && R.items[id].desc ? `<div class="muted" style="font-size:12px">${esc(R.items[id].desc)}</div>` : ''}</div><span class="dq">${qty != null ? 'x' + fmt(qty) : ''}</span><span class="dc">${chanceTxt(ch)}</span><span class="df ${f ? 'good' : 'muted'}">${f ? 'Found' : 'Not found'}</span></div>`; };
     const r = G.rates(a);
-    let h = `<h2>${esc(a.name)}: possible drops</h2><p class="center muted" style="margin-top:-6px">Level ${a.level} · ${a.success != null ? Math.round(r.success * 100) + '% success · ' : ''}each item rolls on its own every successful action.</p>`;
+    let h = `<h2>${esc(a.name)}: possible drops</h2><p class="center muted" style="margin-top:-6px">Level ${a.level} · ${a.success != null ? Math.round(r.success * 100) + '% success · ' : ''}${a.pick ? 'each success is a rare find or one common drop.' : 'each item rolls on its own every successful action.'}</p>`;
     if (a.gold) h += `<div class="drop-row"><div class="islot">${glyph('gold', 34)}</div><div class="lo-t"><b>Gold</b></div><span class="dq">${fmt(a.gold[0])}-${fmt(a.gold[1])}</span><span class="dc">Always</span><span class="df"></span></div>`;
     (a.outputs || []).forEach(o => { h += row(o.item, o.qty, 1, false); });
-    (a.loot || []).slice().sort((x, y) => y.chance - x.chance).forEach(l => { h += row(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, l.chance, false); });
+    (a.loot || []).slice().sort((x, y) => y.chance - x.chance).forEach(l => { h += row(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, G.lootShare(a, l), false); });
     const rares = (a.extra || []).concat(a.rare || []);
     if (rares.length) h += `<div class="section-h" style="margin-top:12px">Rare finds</div>` + rares.map(x => row(x.item, 1, x.chance, true)).join('');
     h += `<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`;
@@ -433,7 +433,7 @@
       a.table.forEach(e => { h += islot(e.item === 'gem' ? 'rough_amber' : e.item, `${e.qty[0]}${e.qty[1] !== e.qty[0] ? '-' + e.qty[1] : ''}`, Object.assign({ pct: chanceTxt((e.weight || 1) / tot) }, sz)); });
     }
     const loot = a.loot || [], cut = loot.length > 4 ? 3 : loot.length;
-    loot.slice(0, cut).forEach(l => { h += islot(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, Object.assign({ pct: chanceTxt(l.chance) }, sz)); });
+    loot.slice(0, cut).forEach(l => { h += islot(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, Object.assign({ pct: chanceTxt(G.lootShare(a, l)) }, sz)); });
     if (loot.length > cut) h += `<div class="islot more-slot ${small ? 'sm' : ''}" data-act="drops" data-skill="${a.skill}" data-id="${a.id}" data-tip="See every possible drop">+${loot.length - cut}</div>`;
     if (a.gold) h += `<div class="islot ${small ? 'sm' : ''}" data-tip="${fmt(a.gold[0])}-${fmt(a.gold[1])} gold">${glyph('gold', small ? 24 : 34)}<span class="q">${fmt(a.gold[1])}</span></div>`;
     return h;
