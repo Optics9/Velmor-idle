@@ -27,7 +27,7 @@
   function freshState() {
     const S = {
       v: 2, created: Date.now(), lastSave: Date.now(), gold: 0, bank: {}, bankOrder: [], skills: {}, mastery: {}, found: {},
-      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, skillShop: {}, relics: {},
+      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, skillShop: {}, loadouts: {}, relics: {},
       farm: {}, ach: {}, prayerPts: 0, hp: 100,
       combat: { style: { melee: 'accurate', ranged: 'accurate', magic: 'standard' }, spell: 'air_bolt', food: null, autoEat: 30, prayers: [], slayerTask: null, lastArea: null },
       stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, killsStyle: {}, maxKill: 0, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {}, crops: {}, cropsQty: 0, feat: {}, cfeat: {}, famCharges: 0, famUsed: {} },
@@ -128,6 +128,7 @@
     for (const id in S.upgrades) if (R.upgradeIndex[id]) addMods(t, R.upgradeIndex[id].mods);
     for (const bid in S.astro) { const b = G.astroBonus(bid); if (b) t[b.mod] = (t[b.mod] || 0) + b.per * S.astro[bid]; }
     for (const id in S.shop) { const sh = R.shop.find(x => x.id === id); if (sh) addMods(t, sh.mods, S.shop[id]); }
+    for (const s in S.loadouts) (S.loadouts[s] || []).forEach(id => { const it = id && R.items[id]; if (it && it.equip) for (const k in it.equip.mods) if (G.loadoutKey(k)) t[k] = (t[k] || 0) + it.equip.mods[k]; });
     for (const s in S.skillShop) { const line = R.skillShop[s]; if (line) line.ranks.slice(0, S.skillShop[s]).forEach(r => addMods(t, r.mods)); }
     for (const s in S.relics) if (R.relics[s]) addMods(t, R.relics[s].mods);
     for (const s in R.skillBuffs) {
@@ -293,6 +294,31 @@
     const S = G.S, id = S.equip[slot]; if (!id) return true;
     if (slot !== 'ammo' && !addItem(id, 1, { quiet: true })) return false;
     S.equip[slot] = null; G.dirty(); G.emit('change'); return true;
+  };
+  // ------------------------------------------------------------- skilling loadouts
+  // Every non-combat skill has its own loadout of a few slots for items that boost that skill.
+  // Only an item's skill-specific bonuses count there (for example 'speed:mining', never ':all').
+  G.LOADOUT_SLOTS = 3;
+  G.loadoutKey = k => { const p = k.split(':'); return p.length === 2 && p[1] !== 'all' && !!R.skills[p[1]]; };
+  G.hasLoadout = s => !!R.skills[s] && R.skills[s].group !== 'Combat';
+  G.loadoutFits = function (s, id) {
+    const it = R.items[id]; if (!it || !it.equip || it.equip.slot === 'tool' || it.equip.slot === 'ammo') return false;
+    return Object.keys(it.equip.mods || {}).some(k => G.loadoutKey(k) && k.split(':')[1] === s);
+  };
+  G.loadout = s => { const L = G.S.loadouts[s] || []; return Array.from({ length: G.LOADOUT_SLOTS }, (_, i) => L[i] || null); };
+  G.loadoutEquip = function (s, id) {
+    if (!G.hasLoadout(s)) return { ok: false, msg: 'This skill has no loadout' };
+    if (!G.loadoutFits(s, id)) return { ok: false, msg: 'That item does not boost this skill' };
+    if (G.qty(id) < 1) return { ok: false, msg: 'Not in bank' };
+    const r = G.meetsReq(R.items[id]); if (!r.ok) return { ok: false, msg: `Requires ${R.skills[r.skill].name} ${r.level}` };
+    const L = G.loadout(s); if (L.includes(id)) return { ok: false, msg: 'Already in this loadout' };
+    const i = L.indexOf(null); if (i < 0) return { ok: false, msg: 'Loadout is full. Remove an item first' };
+    G.removeItem(id, 1); L[i] = id; G.S.loadouts[s] = L; G.dirty(); G.emit('change'); return { ok: true };
+  };
+  G.loadoutRemove = function (s, i) {
+    const L = G.loadout(s), id = L[i]; if (!id) return { ok: true };
+    if (!addItem(id, 1, { quiet: true })) return { ok: false, msg: 'Bank is full' };
+    L[i] = null; G.S.loadouts[s] = L; G.dirty(); G.emit('change'); return { ok: true };
   };
   G.unequipTool = function (sk) {
     const id = G.S.tools[sk]; if (!id) return true;
@@ -777,6 +803,7 @@
     S.bankOrder = S.bankOrder.filter(id => R.items[id] && S.bank[id] > 0);
     for (const id in S.bank) if (!R.items[id] || !S.bankOrder.includes(id)) delete S.bank[id];
     if (S.active && S.active.type === 'skill' && !G.action(S.active.skill, S.active.action)) S.active = null;
+    for (const s in S.loadouts) { if (!R.skills[s]) { delete S.loadouts[s]; continue; } S.loadouts[s] = (S.loadouts[s] || []).map(id => (id && R.items[id] ? id : null)); }
     return S;
   }
   G.load = function () {

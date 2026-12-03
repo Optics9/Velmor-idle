@@ -330,6 +330,10 @@
   ACT['go-current'] = () => { const A = G.S.active; UI.go(A ? (A.type === 'combat' ? 'combat' : A.skill) : UI.currentSkill()); };
   ACT.menu = () => $('#app').classList.toggle('side-open');
   ACT['modal-close'] = () => UI.closeModal();
+  ACT.drops = el => UI.dropsModal(el.dataset.skill, el.dataset.id);
+  ACT.loadout = el => UI.loadoutModal(el.dataset.skill);
+  ACT['lo-equip'] = el => { const r = G.loadoutEquip(el.dataset.skill, el.dataset.id); if (!r.ok) UI.toast({ kind: 'warn', text: r.msg }); UI.loadoutModal(el.dataset.skill); UI.refresh(); };
+  ACT['lo-remove'] = el => { const r = G.loadoutRemove(el.dataset.skill, +el.dataset.i); if (!r.ok) UI.toast({ kind: 'warn', text: r.msg }); UI.loadoutModal(el.dataset.skill); UI.refresh(); };
   ACT['astro-jump'] = () => { const e = document.getElementById('astro-bonuses'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   ACT['modal-close-back'] = () => UI.closeModal();
   ACT.toggle = el => { const r = G.toggle(el.dataset.skill, el.dataset.id); UI.refresh(); return r; };
@@ -360,7 +364,7 @@
         <div class="lbls"><span data-sklbl="${s.id}"></span></div>${bar(0, '', `title="Skill XP"`).replace('<i ', `<i data-skxp="${s.id}" `)}
         ${hasM ? `<div class="lbls sh-mastery" data-act="mastery-modal-s" data-skill="${s.id}"><span>Skill Mastery</span><span data-sptstxt="${s.id}"></span></div><div class="bar gold" data-act="mastery-modal-s" data-skill="${s.id}" style="cursor:pointer"><i data-spts="${s.id}"></i></div>` : ''}
       </div>
-      <div class="sh-slots">${slots}${hasM ? `<button class="btn btn-sm btn-blue" data-act="mastery-modal-s" data-skill="${s.id}">Mastery</button>` : ''}</div>
+      <div class="sh-slots">${slots}${G.hasLoadout(s.id) ? loadoutSlot(s) : ''}${hasM ? `<button class="btn btn-sm btn-blue" data-act="mastery-modal-s" data-skill="${s.id}">Mastery</button>` : ''}</div>
     </div>`;
   };
   ACT['mastery-modal-s'] = el => UI.masteryModal(el.dataset.skill);
@@ -379,6 +383,40 @@
     return UI.skillHead(s) + body;
   };
 
+  function loadoutSlot(s) {
+    const L = G.loadout(s.id), n = L.filter(Boolean).length, first = L.find(Boolean);
+    return `<div class="mini-slot" data-act="loadout" data-skill="${s.id}" data-tip="${esc(s.name)} loadout: equip items that boost ${esc(s.name)}."><div class="box ${n ? 'filled' : ''} loadout-box">${first ? ico(first) : glyph('charm', 20)}<span class="q">${n}/${L.length}</span></div>Loadout</div>`;
+  }
+  UI.loadoutModal = function (sk) {
+    const s = R.skills[sk], L = G.loadout(sk);
+    const fits = G.S.bankOrder.filter(id => G.qty(id) > 0 && G.loadoutFits(sk, id));
+    const bonus = id => esc(modsText(Object.fromEntries(Object.entries(R.items[id].equip.mods).filter(([k]) => G.loadoutKey(k)))));
+    let h = `<h2>${esc(s.name)} loadout</h2><p class="center muted" style="margin-top:-6px">Equip up to ${L.length} items that boost ${esc(s.name)}. Only their skill bonuses count here. Tools, potions and familiars stay in their own slots.</p>`;
+    h += `<div class="loadout-slots">${L.map((id, i) => id ? `<div class="panel lo-slot">${ico(id, 44)}<div class="lo-t"><b>${esc(iname(id))}</b><div class="good">${bonus(id)}</div></div><button class="btn btn-sm" data-act="lo-remove" data-skill="${sk}" data-i="${i}">Remove</button></div>`
+      : `<div class="panel lo-slot empty"><div class="lo-empty">${glyph('charm', 30)}</div><div class="lo-t muted">Empty slot</div></div>`).join('')}</div>`;
+    h += `<div class="section-h" style="margin-top:14px">Items in your bank that boost ${esc(s.name)}</div>`;
+    h += fits.length ? `<div class="lo-list">${fits.map(id => { const inL = L.includes(id), full = !L.includes(null);
+        return `<div class="lo-row">${ico(id, 32)}<div class="lo-t"><b>${esc(iname(id))}</b><div class="muted">${bonus(id)}</div></div><button class="btn btn-sm btn-green" data-act="lo-equip" data-skill="${sk}" data-id="${id}" ${inL || full ? 'disabled' : ''}>${inL ? 'Equipped' : 'Equip'}</button></div>`; }).join('')}</div>`
+      : `<p class="center muted">None yet. Rare finds from ${esc(s.name)}, Thieving uniques and other items that boost ${esc(s.name)} can go here.</p>`;
+    h += `<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`;
+    UI.modal(h, 'wide');
+  };
+  // every possible drop of an action, with chances
+  UI.dropsModal = function (sk, aid) {
+    const a = G.action(sk, aid); if (!a) return;
+    const row = (id, qty, ch, rare) => { const f = G.S.found[id];
+      return `<div class="drop-row ${rare ? 'rare' : ''}">${islot(id, null, { unfound: rare && !f })}<div class="lo-t"><b>${esc(iname(id))}</b>${rare && R.items[id].desc ? `<div class="muted" style="font-size:12px">${esc(R.items[id].desc)}</div>` : ''}</div><span class="dq">${qty != null ? 'x' + fmt(qty) : ''}</span><span class="dc">${chanceTxt(ch)}</span><span class="df ${f ? 'good' : 'muted'}">${f ? 'Found' : 'Not found'}</span></div>`; };
+    const r = G.rates(a);
+    let h = `<h2>${esc(a.name)}: possible drops</h2><p class="center muted" style="margin-top:-6px">Level ${a.level} · ${a.success != null ? Math.round(r.success * 100) + '% success · ' : ''}each item rolls on its own every successful action.</p>`;
+    if (a.gold) h += `<div class="drop-row"><div class="islot">${glyph('gold', 34)}</div><div class="lo-t"><b>Gold</b></div><span class="dq">${fmt(a.gold[0])}-${fmt(a.gold[1])}</span><span class="dc">Always</span><span class="df"></span></div>`;
+    (a.outputs || []).forEach(o => { h += row(o.item, o.qty, 1, false); });
+    (a.loot || []).slice().sort((x, y) => y.chance - x.chance).forEach(l => { h += row(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, l.chance, false); });
+    const rares = (a.extra || []).concat(a.rare || []);
+    if (rares.length) h += `<div class="section-h" style="margin-top:12px">Rare finds</div>` + rares.map(x => row(x.item, 1, x.chance, true)).join('');
+    h += `<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`;
+    UI.modal(h, 'wide');
+  };
+
   // rewards summary for an action
   function rewards(a, small) {
     let h = '';
@@ -394,7 +432,9 @@
       const tot = a.table.reduce((x, e) => x + (e.weight || 1), 0);
       a.table.forEach(e => { h += islot(e.item === 'gem' ? 'rough_amber' : e.item, `${e.qty[0]}${e.qty[1] !== e.qty[0] ? '-' + e.qty[1] : ''}`, Object.assign({ pct: chanceTxt((e.weight || 1) / tot) }, sz)); });
     }
-    (a.loot || []).forEach(l => { h += islot(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, Object.assign({ pct: chanceTxt(l.chance) }, sz)); });
+    const loot = a.loot || [], cut = loot.length > 4 ? 3 : loot.length;
+    loot.slice(0, cut).forEach(l => { h += islot(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, Object.assign({ pct: chanceTxt(l.chance) }, sz)); });
+    if (loot.length > cut) h += `<div class="islot more-slot ${small ? 'sm' : ''}" data-act="drops" data-skill="${a.skill}" data-id="${a.id}" data-tip="See every possible drop">+${loot.length - cut}</div>`;
     if (a.gold) h += `<div class="islot ${small ? 'sm' : ''}" data-tip="${fmt(a.gold[0])}-${fmt(a.gold[1])} gold">${glyph('gold', small ? 24 : 34)}<span class="q">${fmt(a.gold[1])}</span></div>`;
     return h;
   }
@@ -445,7 +485,7 @@
       } else {
         h += `<div class="panel tcard ${act ? 'active' : ''}"><div class="corner"><span class="chip">Lv ${a.level}</span></div>
           ${actionArt(a, false, 110).replace('class="ico"', 'class="ico big"')}<div class="nm">${esc(a.name)}</div><div class="chips">${chips}</div>
-          <div class="lbl">${a.constellation ? 'Discovery' : 'Rewards'}</div><div class="rew">${rewards(a)}</div>${rareRow(a)}${mast}<div class="stun" data-stun="${s.id}|${a.id}"></div>
+          <div class="lbl">${a.constellation ? 'Discovery' : 'Rewards'}</div><div class="rew">${rewards(a)}</div>${rareRow(a)}${(a.loot && a.loot.length) || a.table ? `<button class="btn btn-sm drops-btn" data-act="drops" data-skill="${s.id}" data-id="${a.id}">Possible drops</button>` : ''}${mast}<div class="stun" data-stun="${s.id}|${a.id}"></div>
           <div class="bar thin green card-progress"><i data-prog="${s.id}|${a.id}"></i></div>
           <button class="btn ${act ? 'btn-red' : 'btn-green'}" data-act="toggle" data-skill="${s.id}" data-id="${a.id}">${act ? 'Stop' : esc(s.verb || 'Start')}</button></div>`;
       }

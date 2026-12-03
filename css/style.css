@@ -669,3 +669,32 @@ table.plain td.r, table.plain th.r { text-align: right; }
 .insight-chip { font-size: 13px; font-weight: 400; vertical-align: middle; margin-left: 6px; cursor: pointer; border-color: #6a5ab8; }
 .insight-chip b { color: #c9b8ff; }
 .skill-head .sh-title .insight-chip .ico { width: 16px; height: 16px; }
+
+/* skilling loadouts and the possible drops list */
+.loadout-box .ico { width: 30px; height: 30px; }
+.loadout-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.lo-slot { display: flex; align-items: center; gap: 10px; padding: 10px; }
+.lo-slot.empty { border-style: dashed; opacity: .7; }
+.lo-empty { width: 44px; height: 44px; display: grid; place-items: center; border: 1px dashed #4a4c55; border-radius: 4px; }
+.lo-t { flex: 1; min-width: 0; font-size: 13px; }
+.lo-t .good, .lo-t .muted { font-size: 12px; }
+.lo-list { display: flex; flex-direction: column; gap: 4px; }
+.lo-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-bottom: 1px solid #2a2b30; }
+.lo-row .ico { width: 32px; height: 32px; }
+.drop-row { display: grid; grid-template-columns: 46px 1fr 70px 70px 76px; gap: 8px; align-items: center; padding: 5px 4px; border-bottom: 1px solid #2a2b30; font-size: 13px; }
+.drop-row .dq, .drop-row .dc { text-align: right; }
+.drop-row .df { text-align: right; font-size: 12px; }
+.drop-row.rare .dc { color: #f2d27a; }
+.drops-btn { margin-top: 2px; }
+.tcard .btn.drops-btn { width: auto; margin-top: 2px; }
+.more-slot { cursor: pointer; font-weight: 700; color: #f2d27a; font-size: 13px; }
+.more-slot:hover { border-color: #c9a24a; }
+@media (max-width: 600px) {
+  .drop-row { grid-template-columns: 40px 1fr 54px 60px; }
+  .drop-row .df { display: none; }
+}
+@media (min-width: 901px) and (max-width: 1500px) {
+  .skill-head .sh-title .d { max-width: 300px; }
+  .skill-head .sh-bars { min-width: 180px; }
+  .skill-head .sh-slots { gap: 8px; }
+}

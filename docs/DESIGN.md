@@ -117,3 +117,9 @@ Each rank gives one small bonus from a four-step cycle, so a full line adds roug
 - An online save with no play in it (no actions or kills) never replaces a device that has progress; the device's save is uploaded instead.
 - Before any save is replaced (loading the online save, keeping this device over the online save, import, reset), the replaced save is kept in this browser under `velmor_save_backup_v1`. Settings shows "Restore earlier save", which swaps it back (the current save becomes the backup) and uploads it.
 - The top bar has a "Sync now" button (always visible, icon only on phones). Its dot shows the state (green synced, blue syncing, orange retrying or choose a save, red error, grey off) and its label shows when the last sync happened. Clicking it uploads at once and confirms with a toast.
+
+## Thieving targets and skilling loadouts
+
+- Each Thieving target is named for what it carries (Seed Farmer: seeds and crops; Willow and Pine Lumberjacks: logs, bark, sap; Tunnel Miner: ores) and rolls a pool of 5 to 7 themed drops plus gold. Older target ids are kept so mastery carries over. Cards show the three most common drops and a "Possible drops" button lists everything with chances.
+- 47 of the 49 targets also have a unique rare item (`R.thievingUniques`) at `1 / (4000 + 250 x level)`. Each gives small skill-specific bonuses tied to the target's theme and can go in a passive slot or in a skilling loadout.
+- Every non-combat skill (including Farming) has a loadout of 3 slots (`S.loadouts[skill]`). Any item whose bonuses name that skill can be equipped there (tools and ammo excluded). Only the item's skill-specific bonuses apply from a loadout, never `:all` or combat-wide stats, and each copy can only be in one place.
