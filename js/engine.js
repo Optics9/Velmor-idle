@@ -128,7 +128,11 @@
     for (const bid in S.astro) { const b = G.astroBonus(bid); if (b) t[b.mod] = (t[b.mod] || 0) + b.per * S.astro[bid]; }
     for (const id in S.shop) { const sh = R.shop.find(x => x.id === id); if (sh) addMods(t, sh.mods, S.shop[id]); }
     for (const s in S.relics) if (R.relics[s]) addMods(t, R.relics[s].mods);
-    for (const s in R.skillBuffs) { const p = G.skillPts(s); R.skillBuffs[s].forEach(b => { if (p >= b.pts) addMods(t, b.mods); }); }
+    for (const s in R.skillBuffs) {
+      const p = G.skillPts(s); R.skillBuffs[s].forEach(b => { if (p >= b.pts) addMods(t, b.mods); });
+      const st = R.skillStep[s], steps = st ? Math.floor(p / st.every) : 0;
+      if (steps) for (const k in st.mods) t[k] = (t[k] || 0) + st.mods[k] * steps;
+    }
     G.modCache = t;
     return t;
   };
@@ -151,7 +155,7 @@
       const p = S.potions[k]; if (!p) return;
       p.charges--;
       if (p.charges <= 0) {
-        if (G.removeItem(p.id, 1)) { p.charges = G.potionCharges(p.id); G.emit('toast', { kind: 'info', text: `Drank another ${R.items[p.id].name}` }); }
+        if (G.removeItem(p.id, 1)) { p.charges = G.potionCharges(p.id); G.recordDrink(k); G.emit('toast', { kind: 'info', text: `Drank another ${R.items[p.id].name}` }); }
         else { delete S.potions[k]; G.emit('toast', { kind: 'warn', text: `Your ${R.items[p.id].name} ran out` }); }
       }
     });
@@ -159,6 +163,7 @@
       if (!c) return; const it = R.items[c.id]; if (!it || it.familiar.skill !== ctx) return;
       if (rnd() * 100 < G.mod('familiarSave')) return;
       c.qty--; S.stats.famCharges = (S.stats.famCharges || 0) + 1; (S.stats.famUsed = S.stats.famUsed || {})[c.id] = 1;
+      const fb = S.stats.famBySkill = S.stats.famBySkill || {}; fb[ctx] = (fb[ctx] || 0) + 1;
       const src = R.actionIndex.summoning[c.id] ? 'summoning' : R.actionIndex.necromancy[c.id] ? 'necromancy' : null;
       if (src) G.addXp(src, Math.round(3 + R.actionIndex[src][c.id].level * 0.2));
       if (c.qty <= 0) { S.companions[i] = null; G.emit('toast', { kind: 'warn', text: `${it.name} has no charges left` }); }
@@ -295,7 +300,7 @@
   G.usePotion = function (id) {
     const it = R.items[id]; if (!it || !it.potion || !G.removeItem(id, 1)) return false;
     const k = it.potion.skill;
-    G.S.potions[k] = { id, charges: G.potionCharges(id) };
+    G.S.potions[k] = { id, charges: G.potionCharges(id) }; G.recordDrink(k);
     G.emit('change'); return true;
   };
   G.equipCompanion = function (id, i) {
@@ -404,7 +409,7 @@
     }
     if (a.prayerPoints) S.prayerPts += a.prayerPoints;
     if (a.constellation) G.study(a, dbl, rm);
-    G.recordFeats(sk, rareFound);
+    G.recordFeats(sk, rareFound, a, dbl);
     G.addXp(sk, crit ? xp * 1.5 : xp);
     G.addMastery(sk, a.id, a.masteryXp);
     G.useCharges(sk);
@@ -482,7 +487,7 @@
     if (!addItem(c.crop, q)) return { ok: false, msg: 'Bank full' };
     if (c.bonus) addItem(c.bonus.item, ri(c.bonus.qty[0], c.bonus.qty[1]));
     G.addXp('farming', c.xp * q / 3);
-    G.recordFeats('farming', 0);
+    G.recordFeats('farming', 0, { id: c.crop, level: c.level }, 1);
     const st = G.S.stats, ps = st.perSkill.farming = st.perSkill.farming || { xp: 0, actions: 0 };
     ps.actions++; st.crops[c.crop] = (st.crops[c.crop] || 0) + 1; st.cropsQty += q;
     G.useCharges('farming');
@@ -600,8 +605,23 @@
       case 'styleKills': return c.style ? (st.killsStyle[c.style] || 0) : st.kills;
       case 'distinctKills': return Object.keys(st.killsBy).length;
       case 'maxKill': return st.maxKill || 0;
-      case 'feat': return ((st.feat || {})[c.skill] || {})[c.key] || 0;
-      case 'cfeat': return ((st.cfeat || {})[c.style] || {})[c.key] || 0;
+      case 'feat': {
+        const f = (st.feat || {})[c.skill] || {};
+        const key = { bandBoost2: 'bandBoost', offBoosted2: 'offBoosted', drunk2: 'drunk', potActs2: 'offPotActs' }[c.key] || c.key;
+        const v = f[key];
+        if (key === 'bandBoost' || key === 'bandKit') return (v || []).slice(c.band).reduce((x, y) => x + y, 0);
+        if (key === 'famUse') return ((st.famBySkill || {})[c.skill]) || 0;
+        if (v && typeof v === 'object') return Object.keys(v).length;
+        return v || 0;
+      }
+      case 'cfeat': { const o = (st.cfeat || {})[c.style] || {}; return c.key === 'flawlessKinds' ? Object.keys(o.fk || {}).length : o[c.key] || 0; }
+      case 'astroRanks': { let r = 0; for (const con of R.astrology) for (const b of con.bonuses) if (b.skill === c.skill) r += S.astro[b.id] || 0; return r; }
+      case 'stars': return c.con ? (S.stars[c.con] || 0) : 0;
+      case 'starsAll': return Object.values(S.stars).reduce((x, y) => x + y, 0);
+      case 'dungeonKinds': return Object.keys(st.dungeons).filter(k => st.dungeons[k] > 0).length;
+      case 'famSkills': return Object.keys(st.famBySkill || {}).length;
+      case 'gmod': { const ps = G.playerStats(); return ps.M(c.mod) - G.ownBuff(c.skill, c.mod); }
+      case 'gear': { const ps = G.playerStats(); return c.stats.reduce((x, k) => x + (ps.st[k] || 0), 0); }
       case 'dungeons': return Object.values(st.dungeons).reduce((a, b) => a + b, 0);
       case 'famCharges': return st.famCharges || 0;
       case 'famDistinct': return Object.keys(st.famUsed || {}).length;
@@ -609,34 +629,67 @@
     }
     return 0;
   };
-  // challenge counters: potion / companion / full kit / rare finds per skill
-  G.recordFeats = function (sk, rares) {
+  // challenge counters per skill (skilling) and per combat style (combat)
+  const bandOf = lvl => { const B = R.ACH_BANDS || [1]; let i = 0; while (i + 1 < B.length && lvl >= B[i + 1]) i++; return i; };
+  G.compActive = function (sk) {
+    return G.S.companions.some(c => c && c.qty > 0 && R.items[c.id] && (sk === 'summoning' || R.items[c.id].familiar.skill === sk));
+  };
+  G.recordFeats = function (sk, rares, act, dbl) {
     const S = G.S, f = S.stats.feat[sk] = S.stats.feat[sk] || {};
+    const inc = k => { f[k] = (f[k] || 0) + 1; };
+    const set = (k, id) => { (f[k] = f[k] || {})[id] = 1; };
     const pot = !!(S.potions[sk] && S.potions[sk].charges > 0);
-    const comp = S.companions.some(c => c && c.qty > 0 && R.items[c.id] && R.items[c.id].familiar.skill === sk);
+    const comp = G.compActive(sk);
     const tool = !R.skills[sk].tool || !!S.tools[sk];
-    if (pot) f.boosted = (f.boosted || 0) + 1;
-    if (comp) f.companion = (f.companion || 0) + 1;
-    if (pot && comp && tool) f.fullKit = (f.fullKit || 0) + 1;
+    const kit = pot && comp && tool, lucky = rares > 0 || dbl > 1, away = !!G.offline, band = bandOf(act ? act.level || 1 : 1);
+    if (pot) {
+      inc('boosted'); if (act) set('potActs', act.id);
+      (f.bandBoost = f.bandBoost || [0, 0, 0, 0, 0, 0])[band]++;
+      if (away) { inc('offBoosted'); if (act) set('offPotActs', act.id); }
+      if (lucky) inc('potRares');
+    }
+    if (comp) inc('companion');
+    if (kit) {
+      inc('fullKit'); if (act) set('kitActs', act.id);
+      (f.bandKit = f.bandKit || [0, 0, 0, 0, 0, 0])[band]++;
+      if (away) inc('offKit');
+      if (lucky) inc('kitRares');
+    }
     if (rares > 0) f.rares = (f.rares || 0) + rares;
   };
+  G.recordDrink = function (k) { const f = G.S.stats.feat[k] = G.S.stats.feat[k] || {}; f.drunk = (f.drunk || 0) + 1; };
   G.recordKill = function (m, style, flawless) {
     const S = G.S, cf = S.stats.cfeat;
-    const keys = [];
-    if (flawless && m.level >= G.combatLevel()) keys.push('flawless');
+    const keys = [], cl = G.combatLevel();
+    const pot = !!(S.potions.combat && S.potions.combat.charges > 0), pray = S.combat.prayers.length > 0;
+    const punch = m.level >= cl + 10, fl = flawless && m.level >= cl;
+    const world = (R.areas.find(a => a.id === 'world_bosses') || { monsters: [] }).monsters.includes(m.id);
+    const task = S.combat.slayerTask && S.combat.slayerTask.monster === m.id;
+    if (fl) keys.push('flawless');
     if (m.boss) keys.push('boss');
-    if (m.level >= G.combatLevel() + 10) keys.push('punch');
-    if (S.potions.combat && S.potions.combat.charges > 0) keys.push('boosted');
-    if (S.combat.prayers.length) keys.push('prayer');
-    [style, 'any'].forEach(st => { const o = cf[st] = cf[st] || {}; keys.forEach(k => { o[k] = (o[k] || 0) + 1; }); });
+    if (punch) keys.push('punch');
+    if (pot) keys.push('boosted');
+    if (pray) keys.push('prayer');
+    if (pot && pray) keys.push('potPray');
+    if (fl && m.boss) keys.push('flawlessBoss');
+    if (flawless && punch) keys.push('flawlessPunch');
+    if (world) keys.push('worldBoss');
+    if (G.activeSets().length) keys.push('setKills');
+    if (task) keys.push('taskKills');
+    [style, 'any'].forEach(st => {
+      const o = cf[st] = cf[st] || {};
+      keys.forEach(k => { o[k] = (o[k] || 0) + 1; });
+      if (flawless) (o.fk = o.fk || {})[m.id] = 1;
+    });
   };
-  // a skill's bonus from everything except its own mastery buffs (so the buffs cannot unlock themselves)
-  G.buildValue = function (type, skill) {
-    let v = G.smod(type, skill);
-    const pts = G.skillPts(skill);
-    (R.skillBuffs[skill] || []).forEach(b => { if (pts >= b.pts) v -= (b.mods[type + ':' + skill] || 0); });
+  // the part of a modifier that comes from the skill's own mastery buffs (excluded from build challenges)
+  G.ownBuff = function (skill, key) {
+    const pts = G.skillPts(skill); let v = 0;
+    (R.skillBuffs[skill] || []).forEach(b => { if (pts >= b.pts) v += b.mods[key] || 0; });
+    const st = R.skillStep[skill]; if (st) v += Math.floor(pts / st.every) * (st.mods[key] || 0);
     return v;
   };
+  G.buildValue = function (type, skill) { return G.smod(type, skill) - G.ownBuff(skill, type + ':' + skill); };
   G.skillPts = function (skill) {
     let p = 0; for (const a of R.skillAch[skill] || []) if (G.S.ach[a.id]) p += a.pts;
     return p;
@@ -663,6 +716,8 @@
       R.skillBuffs[s].forEach(b => {
         if (before < b.pts && after >= b.pts) G.emit('toast', { kind: 'relic', glyph: s, text: `${R.skills[s].name} mastery buff unlocked`, sub: G.buffLabel(b.mods) });
       });
+      const st = R.skillStep[s];
+      if (st && Math.floor(after / st.every) > Math.floor(before / st.every)) G.emit('toast', { kind: 'mastery', glyph: s, text: `${R.skills[s].name} mastery ${after}: small buff`, sub: G.buffLabel(st.mods) });
       G.dirty(); G.emit('mastery', s);
     }
   };

@@ -641,7 +641,7 @@
     const S = G.S, pts = G.skillPts(sk), max = R.skillMaxPts[sk], acts = R.actions[sk] || [];
     let h = `<h2>${glyph(sk, 26)} ${esc(s.name)} Mastery</h2>
       <div class="row"><b>Skill mastery ${pts} / ${max}</b><span class="spacer"></span><span class="muted">Complete ${esc(s.name)} achievements to earn points</span></div>${bar(pct(pts, max), 'gold')}
-      <div class="io-title">Permanent buffs</div><div class="ms-list">${R.skillBuffs[sk].map(b => `<div class="ms-item ${pts >= b.pts ? 'got' : ''}"><span class="lv">${b.pts} pts</span>${esc(UI.modsText(b.mods))}</div>`).join('')}</div>
+      <div class="io-title">Permanent buffs</div><div class="ms-list"><div class="ms-item ${pts >= 20 ? 'got' : ''}"><span class="lv">Every ${R.skillStep[sk].every} pts</span><div>${esc(UI.modsText(R.skillStep[sk].mods))}<div class="muted">Unlocked ${Math.floor(pts / R.skillStep[sk].every)} of ${Math.floor(max / R.skillStep[sk].every)} times${pts >= 20 ? ': ' + esc(UI.modsText(Object.fromEntries(Object.entries(R.skillStep[sk].mods).map(([k, v]) => [k, Math.round(v * Math.floor(pts / R.skillStep[sk].every) * 100) / 100])))) + ' so far' : ''}</div></div></div>${R.skillBuffs[sk].map(b => `<div class="ms-item ${pts >= b.pts ? 'got' : ''}"><span class="lv">${b.pts} pts</span>${esc(UI.modsText(b.mods))}</div>`).join('')}</div>
       <div class="io-title">Achievements</div><div class="tier-list">`;
     R.TIERS.forEach((t, ti) => {
       const list = R.skillAch[sk].filter(a => a.tier === ti), got = list.filter(a => S.ach[a.id]).length;

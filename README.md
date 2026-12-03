@@ -20,19 +20,20 @@ more with Shop upgrades) is simulated when you return.
 | Monsters | 154, across 24 combat areas, 8 Slayer areas, 6 dungeons and 3 world bosses |
 | Armour sets | 35 (13 metal, 8 leather, 8 robe, 6 boss sets) |
 | Permanent upgrades | 64 rooms, obstacles and ship parts, plus 99 Astrology bonuses |
-| Achievements | 1,126 (990 skill mastery achievements in 6 tiers, plus 136 general) |
+| Achievements | 3,706 (3,570 skill mastery achievements in 6 tiers, plus 136 general) |
 
 Systems:
 
 - One data-driven action engine for every skill except Farming and combat.
   Actions can have inputs, outputs, loot tables, success chance and stuns,
   critical successes, gold and rare drops.
-- Skill mastery: every skill has 30 challenge achievements in six tiers
-  (Beginner, Novice, Intermediate, Advanced, Expert, Elite) worth 1, 2, 3, 5,
-  8 and 12 points. Plain training (levels, action counts, XP) never counts:
-  the challenges are potion and companion use, speed and XP builds, flawless
-  and boss kills, fights above your level and dungeon runs. Points fill the
-  skill's mastery bar and unlock six permanent buffs.
+- Skill mastery: every skill has 108 challenge achievements, 18 in each of
+  six tiers (Beginner, Novice, Intermediate, Advanced, Expert, Elite) worth 1,
+  2, 3, 5, 8 and 12 points (558 per skill). Plain training (levels, action
+  counts, XP) never counts: the challenges are potion and companion use,
+  bonus builds, Astrology charting, flawless and boss kills, fights above your
+  level, dungeon runs and gear. Points fill the skill's mastery bar; every 20
+  points gives a small buff and six milestones give bigger ones.
 - Per-action mastery 1 to 99 with milestones at 10, 25, 50, 75 and 99, and a
   relic for every skill when all its actions reach 99.
 - Thieving has 11 areas and Archaeology 16 dig sites in 3 regions.

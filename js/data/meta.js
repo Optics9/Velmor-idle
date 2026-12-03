@@ -23,7 +23,7 @@
   // of the achievement ladders) but gives no bonus of its own.
   R.TIERS = [{ name: 'Beginner', pts: 1, color: '#9aa0aa' }, { name: 'Novice', pts: 2, color: '#6fe07a' }, { name: 'Intermediate', pts: 3, color: '#58c4ff' },
     { name: 'Advanced', pts: 5, color: '#c56cf0' }, { name: 'Expert', pts: 8, color: '#ff9a3a' }, { name: 'Elite', pts: 12, color: '#ffd76a' }];
-  R.skillAch = {}; R.skillBuffs = {}; R.skillMaxPts = {};
+  R.skillAch = {}; R.skillBuffs = {}; R.skillMaxPts = {}; R.skillStep = {};
   const BUFF_PTS = [10, 30, 60, 95, 125, 155];
   const MELEE = { attack: ['combatAcc', 'accuracy'], strength: ['meleeDmg', 'melee damage'], defence: ['dr', 'damage reduction'] };
   const BUFFS = {
@@ -41,47 +41,120 @@
   const totalMonsters = Object.keys(R.monsters).length, slayerMonsters = R.areas.filter(a => a.type === 'slayer').reduce((n, a) => n + a.monsters.length, 0);
   const totalCrops = Object.values(R.farming.crops || {}).reduce((n, l) => n + l.length, 0);
   // Ladders are challenges, never plain training: levels, action counts, XP and mastery levels do not count.
+  // Each skill has 18 ladders x 6 tiers = 108 achievements.
   const COMBAT_STYLE = { attack: 'melee', strength: 'melee', defence: 'melee', ranged: 'ranged', magic: 'magic', hitpoints: null, slayer: null, prayer: null };
+  const COMBAT_BUILD = { attack: ['combatAcc', 'accuracy'], strength: ['meleeDmg', 'melee damage'], defence: ['dr', 'damage reduction'], ranged: ['rangedDmg', 'ranged damage'],
+    magic: ['magicDmg', 'magic damage'], hitpoints: ['hpRegen', 'HP regeneration'], slayer: ['slayerDmg', 'damage on Slayer tasks'], prayer: ['prayerSave', 'chance to save prayer points'] };
+  const GEAR_STATS = { attack: ['acc'], strength: ['str'], defence: ['def', 'rdef', 'mdef'], ranged: ['racc', 'rstr'], magic: ['macc', 'mdmg'], hitpoints: ['def', 'rdef', 'mdef'], slayer: ['acc', 'str'], prayer: ['mdef', 'macc'] };
+  // best possible gear total for a stat list: the best item per slot, summed
+  const bestGear = keys => {
+    const best = {};
+    R.itemList.forEach(i => { if (!i.equip || !i.equip.stats) return; const v = keys.reduce((t, k) => t + (i.equip.stats[k] || 0), 0); best[i.equip.slot] = Math.max(best[i.equip.slot] || 0, v); });
+    return Object.values(best).reduce((t, v) => t + v, 0);
+  };
   const familiars = R.itemList.filter(i => i.familiar);
   const an = w => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
+  const BANDS = [1, 20, 40, 60, 80, 99];
+  R.ACH_BANDS = BANDS;
+  const totalStars = () => R.astrology.length * R.ASTRO_STARS;
   R.skillList.forEach(sk => {
     const s = sk.id, nm = sk.name, n = (R.actions[s] || []).length;
     const lad = [];
-    const L = (type, vals, desc, extra) => lad.push({ type, vals, desc, extra: extra || {} });
+    const L = (title, type, vals, desc, extra) => lad.push({ title, type, vals, desc, extra: extra || {} });
     const fam = familiars.some(i => i.familiar.skill === s);
-    const boosted = () => L('feat', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${s === 'farming' ? 'harvests' : 'actions'} with ${an(nm)} potion active.`, { key: 'boosted' });
-    const companion = () => L('feat', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${s === 'farming' ? 'harvests' : 'actions'} with ${an(nm)} familiar or thrall helping.`, { key: 'companion' });
-    const fullKit = () => L('feat', [5, 50, 250, 1000, 4000, 15000], v => `Complete ${v.toLocaleString()} ${nm} ${s === 'farming' ? 'harvests' : 'actions'} with ${sk.tool ? 'a potion, a companion and a tool all' : 'a potion and a companion both'} active.`, { key: 'fullKit' });
-    const speedB = () => L('build', [3, 5, 8, 11, 15, 20], v => `Have ${nm} at least ${v}% faster from gear, potions, companions and upgrades.`, { mod: 'speed' });
-    const xpB = () => L('build', [2, 5, 8, 12, 16, 22], v => `Have at least +${v}% ${nm} XP from gear, potions, companions and upgrades.`, { mod: 'xp' });
+    const unit = s === 'farming' ? 'harvests' : 'actions';
+    const con = R.astrology.find(c => c.skills.includes(s));
+    const tiersOf = vals => vals;
+    // shared: Astrology ranks and stars for this skill
+    const astroRanks = con ? con.bonuses.filter(b => b.skill === s).length * 5 : 15;
+    L('Stargazer', 'astroRanks', [1, 3, 6, 9, 12, astroRanks].map(v => Math.min(v, astroRanks)), v => `Buy ${v} Astrology bonus rank${v > 1 ? 's' : ''} for ${nm}.`);
+    if (s === 'astrology') L('Star Charter', 'starsAll', [5, 15, 30, 50, 75, totalStars()], v => `Discover ${v} stars across all constellations.`);
+    else L('Star Charter', 'stars', [1, 2, 3, 5, 7, R.ASTRO_STARS], v => `Discover ${v} star${v > 1 ? 's' : ''} of ${con ? con.name : 'its constellation'}, the constellation that watches ${nm}.`, { con: con ? con.id : null });
+
     if (s in COMBAT_STYLE) {
-      const st = COMBAT_STYLE[s], w = st ? ` with ${st}` : '';
-      if (s === 'slayer') L('slayerTasks', [1, 10, 40, 100, 250, 500], v => `Complete ${v} Slayer task${v > 1 ? 's' : ''}.`);
-      else if (s === 'prayer') L('cfeat', [10, 100, 500, 2000, 8000, 30000], v => `Defeat ${v.toLocaleString()} monsters with a prayer active.`, { key: 'prayer', style: 'any' });
-      else L('cfeat', [3, 30, 150, 600, 2500, 8000], v => `Defeat ${v.toLocaleString()} monsters${w} at or above your combat level without taking any damage.`, { key: 'flawless', style: st || 'any' });
-      L('cfeat', [1, 5, 15, 40, 100, 250], v => `Defeat ${v} boss${v > 1 ? 'es' : ''}${w}.`, { key: 'boss', style: st || 'any' });
-      L('cfeat', [1, 15, 75, 300, 1200, 4000], v => `Defeat ${v.toLocaleString()} monster${v > 1 ? 's' : ''}${w} at least 10 levels above your combat level.`, { key: 'punch', style: st || 'any' });
-      L('cfeat', [10, 100, 500, 2000, 8000, 25000], v => `Defeat ${v.toLocaleString()} monsters${w} with a combat potion active.`, { key: 'boosted', style: st || 'any' });
-      L('dungeons', [1, 3, 10, 25, 60, 150], v => `Complete ${v} dungeon run${v > 1 ? 's' : ''}.`);
-    } else if (s === 'summoning') {
-      boosted();
-      L('famCharges', [50, 500, 2500, 10000, 40000, 150000], v => `Have familiars and thralls spend ${v.toLocaleString()} charges working for you.`);
-      L('famDistinct', [1, 3, 6, 10, 15, familiars.length].map(v => Math.min(v, familiars.length)), v => `Put ${v} different familiar${v > 1 ? 's or thralls' : ' or thrall'} to work.`);
-      speedB(); xpB();
+      const st = COMBAT_STYLE[s] || 'any', w = COMBAT_STYLE[s] ? ` with ${COMBAT_STYLE[s]}` : '';
+      const mon = v => `${v.toLocaleString()} monster${v > 1 ? 's' : ''}`;
+      const C = (title, key, vals, desc) => L(title, 'cfeat', vals, desc, { key, style: st });
+      if (s === 'slayer') L('Taskmaster', 'slayerTasks', [1, 10, 40, 100, 250, 500], v => `Complete ${v} Slayer task${v > 1 ? 's' : ''}.`);
+      else C('Untouchable', 'flawless', [3, 30, 150, 600, 2500, 8000], v => `Defeat ${mon(v)}${w} at or above your combat level without taking any damage.`);
+      C('Bossbane', 'boss', [1, 5, 15, 40, 100, 250], v => `Defeat ${v} boss${v > 1 ? 'es' : ''}${w}.`);
+      C('Underdog', 'punch', [1, 15, 75, 300, 1200, 4000], v => `Defeat ${mon(v)}${w} at least 10 levels above your combat level.`);
+      C('Brewed for Battle', 'boosted', [10, 100, 500, 2000, 8000, 25000], v => `Defeat ${mon(v)}${w} with a combat potion active.`);
+      C('Devout', 'prayer', [10, 100, 500, 2000, 8000, 30000], v => `Defeat ${mon(v)}${w} with a prayer active.`);
+      C('Fully Prepared', 'potPray', [5, 50, 250, 1000, 4000, 12000], v => `Defeat ${mon(v)}${w} with a combat potion and a prayer both active.`);
+      C('Flawless Hunter', 'flawlessKinds', [2, 8, 20, 40, 70, 110], v => `Defeat ${v} different kinds of monster${w} without taking damage.`);
+      C('Flawless Bossbane', 'flawlessBoss', [1, 3, 10, 25, 60, 150], v => `Defeat ${v} boss${v > 1 ? 'es' : ''}${w} without taking any damage.`);
+      C('Giant Slayer', 'flawlessPunch', [1, 5, 20, 80, 300, 1000], v => `Defeat ${mon(v)}${w} 10+ levels above you without taking any damage.`);
+      C('World Breaker', 'worldBoss', [1, 3, 10, 25, 60, 150], v => `Defeat ${v} world boss${v > 1 ? 'es' : ''}${w}.`);
+      C('Set Piece', 'setKills', [5, 50, 250, 1000, 4000, 12000], v => `Defeat ${mon(v)}${w} while wearing a complete armour set.`);
+      C('Task Focus', 'taskKills', [10, 100, 500, 2000, 8000, 25000], v => `Defeat ${mon(v)}${w} that are your current Slayer task.`);
+      L('Delver', 'dungeons', [1, 3, 10, 25, 60, 150], v => `Complete ${v} dungeon run${v > 1 ? 's' : ''}.`);
+      L('Explorer of Depths', 'dungeonKinds', [1, 2, 3, 4, 5, R.dungeons.length].map(v => Math.min(v, R.dungeons.length)), v => `Complete ${v} different dungeon${v > 1 ? 's' : ''}.`);
+      const [bm, bl] = COMBAT_BUILD[s];
+      L('Honed', 'gmod', [2, 4, 7, 10, 14, 20], v => `Have at least +${v}% ${bl} from gear, potions, prayers and upgrades.`, { mod: bm });
+      const gmax = bestGear(GEAR_STATS[s]);
+      L('Kitted Out', 'gear', [0.04, 0.12, 0.25, 0.45, 0.7, 0.9].map(f => Math.max(1, Math.round(gmax * f))), v => `Wear gear with at least ${v.toLocaleString()} total ${GEAR_STATS[s].join(' + ')}.`, { stats: GEAR_STATS[s] });
     } else {
-      boosted();
-      if (fam) { companion(); fullKit(); } else { L('build', [2, 5, 8, 12, 16, 22], v => `Have at least +${v}% chance to double ${nm} output from gear, potions, companions and upgrades.`, { mod: 'double' }); L('build', [5, 15, 30, 50, 75, 100], v => `Have at least +${v}% ${nm} rare find chance from gear, potions, companions and upgrades.`, { mod: 'rare' }); }
-      xpB(); speedB();
+      const F = (title, key, vals, desc, extra) => L(title, 'feat', vals, desc, Object.assign({ key }, extra || {}));
+      const B = (title, mod, vals, desc) => L(title, 'build', vals, desc, { mod });
+      F('Brewed', 'boosted', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} with ${an(nm)} potion active.`);
+      F('Potion Regular', 'drunk', [1, 5, 20, 60, 150, 400], v => `Drink ${v} ${nm} potion${v > 1 ? 's' : ''} while training.`);
+      F('Brewed While Away', 'offBoosted', [10, 100, 500, 2000, 8000, 25000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} with a potion active while you are away.`);
+      F('Brewed Variety', 'potActs', (n ? [1, 3, 6, 10, 15, 20].map(v => Math.min(v, n)) : [1, 2, 3, 4, 5, 6]), v => v === 1 ? `Use a potion on ${an(nm)} ${n ? 'action' : 'crop'}.` : `Use a potion on ${v} different ${nm} ${n ? 'actions' : 'crops'}.`);
+      if (n) F('Brewed Expert', 'bandBoost', BANDS.map(() => 50), v => `Complete 50 ${nm} actions of the tier's level band with a potion active.`);
+      else F('Brewed Expert', 'bandBoost', BANDS.map(() => 10), v => `Complete 10 harvests of the tier's level band with a potion active.`);
+      if (fam || s === 'summoning') {
+        if (s === 'summoning') {
+          L('Pack Leader', 'famCharges', [50, 500, 2500, 10000, 40000, 150000], v => `Have familiars and thralls spend ${v.toLocaleString()} charges working for you.`);
+          L('Menagerie', 'famDistinct', [1, 3, 6, 10, 15, familiars.length].map(v => Math.min(v, familiars.length)), v => `Put ${v} different familiar${v > 1 ? 's or thralls' : ' or thrall'} to work.`);
+          L('Bonded', 'famSkills', [1, 3, 6, 10, 15, 22], v => `Have familiars or thralls work in ${v} different skill${v > 1 ? 's' : ''}.`);
+          B('Swift Binding', 'preserve', [2, 4, 7, 10, 14, 20], v => `Have at least +${v}% chance to preserve Summoning materials from gear, potions and upgrades.`);
+          F('Brewed Binding', 'fullKit', [5, 50, 250, 1000, 4000, 15000], v => `Complete ${v.toLocaleString()} Summoning actions with a potion and a familiar both active.`);
+          F('Variety Pack', 'kitActs', [1, 3, 6, 10, 15, 20], v => v === 1 ? `Complete a Summoning action with a potion and a familiar both active.` : `Complete ${v} different Summoning actions with a potion and a familiar both active.`);
+          F('Lucky Binding', 'kitRares', [1, 2, 4, 8, 15, 30], v => `Create ${v} doubled Summoning batch${v > 1 ? 'es' : ''} with a potion and a familiar both active.`);
+          F('Band Binder', 'bandKit', BANDS.map(() => 50), v => `Complete 50 Summoning actions of the tier's level band with a potion and a familiar active.`);
+        } else {
+          F('Companionship', 'companion', [10, 100, 500, 2000, 8000, 30000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} with ${an(nm)} familiar or thrall helping.`);
+          F('Fully Equipped', 'fullKit', [5, 50, 250, 1000, 4000, 15000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} with ${sk.tool ? 'a potion, a companion and a tool all' : 'a potion and a companion both'} active.`);
+          F('Kit Variety', 'kitActs', (n ? [1, 3, 6, 10, 15, 20].map(v => Math.min(v, n)) : [1, 2, 3, 4, 5, 6]), v => v === 1 ? `Fully equip for ${an(nm)} ${n ? 'action' : 'crop'}.` : `Fully equip for ${v} different ${nm} ${n ? 'actions' : 'crops'}.`);
+          F('Lucky Kit', 'kitRares', [1, 2, 4, 8, 15, 30], v => `Get ${v} doubled or rare reward${v > 1 ? 's' : ''} in ${nm} while fully equipped.`);
+          F('Band Expert', 'bandKit', BANDS.map(() => n ? 50 : 10), v => `Complete ${n ? 50 : 10} ${nm} ${unit} of the tier's level band fully equipped.`);
+          F('Charges Spent', 'famUse', [25, 250, 1250, 5000, 20000, 75000], v => `Have ${nm} familiars or thralls spend ${v.toLocaleString()} charges.`);
+          F('Away Team', 'offKit', [5, 50, 250, 1000, 4000, 12000], v => `Complete ${v.toLocaleString()} ${nm} ${unit} fully equipped while you are away.`);
+        }
+      } else {
+        F('Kit Variety', 'potActs2', [1, 3, 6, 10, 15, 20].map(v => Math.min(v, Math.max(1, n))), v => v === 1 ? `Use a potion on ${an(nm)} action while away.` : `Use a potion on ${v} different ${nm} actions while away.`);
+        F('Lucky Brew', 'potRares', [1, 2, 4, 8, 15, 30], v => `Get ${v} doubled or rare reward${v > 1 ? 's' : ''} in ${nm} with a potion active.`);
+        B('Plentiful', 'double', [2, 5, 8, 12, 16, 22], v => `Have at least +${v}% chance to double ${nm} output from gear, potions and upgrades.`);
+        B('Thrifty', 'preserve', [2, 4, 7, 10, 14, 20], v => `Have at least +${v}% chance to preserve ${nm} materials from gear, potions and upgrades.`);
+        F('Band Brewer', 'bandBoost2', BANDS.map(() => 150), v => `Complete 150 ${nm} actions of the tier's level band with a potion active.`);
+        F('Away Brewer', 'offBoosted2', [25, 250, 1000, 4000, 15000, 50000], v => `Complete ${v.toLocaleString()} ${nm} actions with a potion active while you are away.`);
+        F('Potion Hoarder', 'drunk2', [3, 15, 50, 150, 400, 1000], v => `Drink ${v} ${nm} potions in total.`);
+      }
+      B('Quickened', 'speed', [3, 5, 8, 11, 15, 20], v => `Have ${nm} at least ${v}% faster from gear, potions, companions and upgrades.`);
+      B('Enlightened', 'xp', [2, 5, 8, 12, 16, 22], v => `Have at least +${v}% ${nm} XP from gear, potions, companions and upgrades.`);
+      B('Treasure Sense', 'rare', [5, 15, 30, 50, 75, 100], v => `Have at least +${v}% ${nm} rare find chance from gear, potions, companions and upgrades.`);
+      B('Abundance', s === 'farming' ? 'yield' : 'double', [2, 5, 8, 12, 16, 22], v => s === 'farming' ? `Have at least +${v}% farming yield from gear, potions and upgrades.` : `Have at least +${v}% chance to double ${nm} output from gear, potions, companions and upgrades.`);
     }
+    // band ladders describe the band per tier
     const list = [];
     R.TIERS.forEach((t, ti) => lad.forEach((l, k) => {
       const v = l.vals[ti];
-      list.push({ id: `${s}_t${ti}_${k}`, skill: s, tier: ti, pts: t.pts, name: `${t.name} ${nm} ${['I', 'II', 'III', 'IV', 'V'][k]}`, desc: l.desc(v), check: Object.assign({ type: l.type, skill: s, n: v }, l.extra) });
+      let desc = l.desc(v);
+      if (/tier's level band/.test(desc)) desc = desc.replace("of the tier's level band", `of level ${BANDS[ti]}+`);
+      list.push({ id: `${s}_t${ti}_${k}`, skill: s, tier: ti, pts: t.pts, name: `${l.title} ${['I', 'II', 'III', 'IV', 'V', 'VI'][ti]}`, desc,
+        check: Object.assign({ type: l.type, skill: s, n: v, band: ti }, l.extra) });
     }));
     R.skillAch[s] = list;
     R.skillMaxPts[s] = list.reduce((a, x) => a + x.pts, 0);
     const kind = BUFFS[s] ? s : n ? (R.milestones[sk.kind] ? sk.kind : 'produce') : 'produce';
-    R.skillBuffs[s] = BUFFS[kind](s).map((mods, i) => ({ pts: Math.min(BUFF_PTS[i], R.skillMaxPts[s]), mods }));
+    // six major buffs spread across the point range, plus a small buff every 20 points
+    R.skillBuffs[s] = BUFFS[kind](s).map((mods, i) => ({ pts: Math.round(R.skillMaxPts[s] * BUFF_PTS[i] / 155), mods }));
+    const STEP_MAIN = { gather: 'speed:' + s, produce: 'preserve:' + s, chance: 'success:' + s, farming: 'growth:farming', attack: 'combatAcc', strength: 'meleeDmg', defence: 'dr',
+      hitpoints: 'hpRegen', ranged: 'rangedDmg', slayer: 'slayerCoins', magic: 'magicDmg', prayer: 'prayerSave' };
+    const main = STEP_MAIN[s] || STEP_MAIN[kind] || 'speed:' + s;
+    const mainV = { dr: 0.1, hpRegen: 1, slayerCoins: 1, prayerSave: 0.5 }[main] || 0.25;
+    R.skillStep[s] = { every: 20, mods: { ['xp:' + s]: 0.5, [main]: mainV } };
   });
   // skills with per-action mastery (used by relics and the completion score)
   R.masterySkills = R.skillList.filter(s => (R.actions[s.id] || []).length).map(s => s.id);
