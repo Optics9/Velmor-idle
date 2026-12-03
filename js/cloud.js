@@ -25,7 +25,18 @@
   const meta = readMeta();
   if (!meta.device) { meta.device = Math.random().toString(36).slice(2, 10); writeMeta(meta); }
 
-  function setStatus(status, detail) { C.status = status; C.detail = detail; if (window.UI && UI.page === 'settings') UI.refresh(); }
+  function setStatus(status, detail) { C.status = status; C.detail = detail; paintButton(); if (window.UI && UI.page === 'settings') UI.refresh(); }
+  // the "Sync now" button in the top bar: a coloured dot for the state and a short label
+  const shortAgo = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`; };
+  function paintButton() {
+    const b = document.querySelector('[data-top="sync"]'), l = document.querySelector('[data-top="sync-lbl"]');
+    if (!b || !l) return;
+    const lbl = { off: 'Sync off', sync: 'Syncing...', conflict: 'Choose save', warn: 'Retrying', error: 'Sync error' }[C.status] || (meta.syncedAt ? `Synced ${shortAgo(meta.syncedAt)}` : 'Sync now');
+    b.className = `topnav-btn sync-btn cloud-${C.status}`;
+    b.title = `${C.detail} Click to save online now.`;
+    if (l.textContent !== lbl) l.textContent = lbl;
+  }
+  C.paint = paintButton;
   const fmtAgo = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleString(); };
   const totalLevel = S => Object.values(S.skills || {}).reduce((t, s) => t + G.levelFromXp(s.xp || 0), 0);
   const played = S => (S.stats && (S.stats.actions > 0 || S.stats.kills > 0));
@@ -145,13 +156,19 @@
       if (d.device === meta.device || d.savedAt === meta.syncedAt || C.paused) return;
       askConflict(d, 'Your progress was just saved online from another device.');
     }, () => { /* the periodic upload reports problems */ });
-    setInterval(() => { if (Date.now() - C.lastPush >= PUSH_EVERY) push(false); }, 5000);
+    setInterval(() => { if (Date.now() - C.lastPush >= PUSH_EVERY) push(false); paintButton(); }, 5000);
     document.addEventListener('visibilitychange', () => { if (document.hidden) push(false); });
   }
 
   // ---- settings actions (UI.ACT is created by ui.js before this file runs)
   const ACT = UI.ACT;
-  ACT['cloud-sync'] = () => { if (!ref) { UI.toast({ kind: 'warn', text: C.detail }); return; } if (C.status === 'conflict' && pending) { askConflict(pending, 'Choose which save to keep before syncing.'); return; } push(true).then(ok => UI.toast({ kind: ok ? 'info' : 'warn', text: ok ? 'Saved online' : C.detail })); };
+  ACT['cloud-sync'] = () => {
+    if (!ref) { UI.toast({ kind: 'warn', text: 'Online save is off', sub: C.detail }); return; }
+    if (C.status === 'conflict' && pending) { askConflict(pending, 'Choose which save to keep before syncing.'); return; }
+    if (writing) return;
+    setStatus('sync', 'Saving online...');
+    push(true).then(ok => UI.toast(ok ? { kind: 'info', text: 'Saved online', sub: 'Your progress is safe in your account' } : { kind: 'warn', text: 'Could not save online', sub: C.detail }));
+  };
   ACT['cloud-load'] = () => {
     if (!ref) { UI.toast({ kind: 'warn', text: C.detail }); return; }
     ref.get().then(s => { if (!s.exists) { UI.toast({ kind: 'warn', text: 'There is no online save yet' }); return; } askConflict(s.data(), 'Load your online save on this device?'); });

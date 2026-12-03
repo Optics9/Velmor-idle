@@ -106,3 +106,4 @@ Higher tiers of production need inputs from more skills (for example top-tier ro
 - While open, a snapshot listener spots uploads from another device, pauses uploads and asks the player which save to keep.
 - An online save with no play in it (no actions or kills) never replaces a device that has progress; the device's save is uploaded instead.
 - Before any save is replaced (loading the online save, keeping this device over the online save, import, reset), the replaced save is kept in this browser under `velmor_save_backup_v1`. Settings shows "Restore earlier save", which swaps it back (the current save becomes the backup) and uploads it.
+- The top bar has a "Sync now" button (always visible, icon only on phones). Its dot shows the state (green synced, blue syncing, orange retrying or choose a save, red error, grey off) and its label shows when the last sync happened. Clicking it uploads at once and confirms with a toast.

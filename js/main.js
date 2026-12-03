@@ -52,7 +52,7 @@
     // background tabs pause animation frames; a timer keeps the game ticking
     setInterval(() => { if (document.hidden) { const now = performance.now(); const dt = now - last; last = now; G.tick(dt); } }, 1000);
     addEventListener('beforeunload', () => G.save());
-    if (window.Cloud) Cloud.start();
+    if (window.Cloud) { Cloud.paint(); Cloud.start(); }
     document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); });
   }
 

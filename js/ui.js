@@ -95,6 +95,9 @@
           <div class="cs-xp"><div class="lbl">Skill XP</div><div class="val" data-top="cs-xp"></div></div>
           <div class="ring" data-top="cs-ring"></div>
         </div>
+        <nav class="topnav" id="topnav-sync">
+          <button class="topnav-btn sync-btn cloud-off" data-act="cloud-sync" data-top="sync" title="Save your progress online now">${glyph('cloud', 26)}<i class="sync-dot"></i><span class="sub" data-top="sync-lbl">Sync now</span></button>
+        </nav>
         <nav class="topnav" id="topnav-right">
           <button class="topnav-btn" data-act="mastery-modal">${glyph('mastery', 26)}<span class="sub lbl-txt">Mastery</span></button>
           <button class="topnav-btn" data-act="go" data-page="statistics">${glyph('statistics', 26)}<span class="sub lbl-txt">Statistics</span></button>

@@ -619,3 +619,14 @@ table.plain td.r, table.plain th.r { text-align: right; }
 .cloud-status.cloud-error { border-color: #ff6b6b; }
 .cloud-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
 .cloud-choice .panel { padding: 10px; text-align: center; }
+
+/* top bar "Sync now" button */
+.sync-btn .sync-dot { position: absolute; top: 8px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: #6a6e78; border: 2px solid #1f2024; }
+.sync-btn.cloud-ok .sync-dot { background: #6fe07a; }
+.sync-btn.cloud-sync .sync-dot { background: #58c4ff; animation: syncpulse 1s ease-in-out infinite; }
+.sync-btn.cloud-warn .sync-dot, .sync-btn.cloud-conflict .sync-dot { background: #ff9a3a; }
+.sync-btn.cloud-error .sync-dot { background: #ff6b6b; }
+.sync-btn .sub { white-space: nowrap; }
+@keyframes syncpulse { 50% { opacity: .35; } }
+@media (max-width: 1100px) { .sync-btn .sync-dot { right: 6px; } }
+@media (max-width: 900px) { .sync-btn .sub { display: none; } .sync-btn { min-width: 40px; padding: 2px 4px; } }
