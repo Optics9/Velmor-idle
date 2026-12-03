@@ -17,9 +17,96 @@
     return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
 
-  function wrap(inner, size, vb) {
+  // Shared lighting for every icon: one hidden <svg> holds the filters, and each icon references them.
+  // Large art gets a soft bevel (light from the top left), a rim highlight and a contact shadow;
+  // small icons get a lighter version so they stay crisp in dense grids.
+  const FX = `<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true" focusable="false"><defs id="vfx-defs">
+    <filter id="vfx-lg" x="-12%" y="-12%" width="124%" height="130%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="b"/>
+      <feSpecularLighting in="b" surfaceScale="3" specularConstant=".75" specularExponent="16" lighting-color="#fff6e0" result="spec"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+      <feOffset in="SourceAlpha" dx="1.2" dy="1.6" result="off"/>
+      <feComposite in="SourceAlpha" in2="off" operator="out" result="rimTL"/>
+      <feFlood flood-color="#fff" flood-opacity=".28"/><feComposite in2="rimTL" operator="in" result="rim"/>
+      <feOffset in="SourceAlpha" dx="-1.4" dy="-1.8" result="off2"/>
+      <feComposite in="SourceAlpha" in2="off2" operator="out" result="rimBR"/>
+      <feFlood flood-color="#000" flood-opacity=".32"/><feComposite in2="rimBR" operator="in" result="shadeIn"/>
+      <feComposite in="SourceGraphic" in2="specIn" operator="arithmetic" k1="0" k2="1" k3=".42" k4="0" result="lit"/>
+      <feMerge result="body"><feMergeNode in="lit"/><feMergeNode in="rim"/><feMergeNode in="shadeIn"/></feMerge>
+      <feComposite in="body" in2="SourceAlpha" operator="in" result="bodyIn"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="sb"/><feOffset in="sb" dy="2.2" result="so"/>
+      <feFlood flood-color="#000" flood-opacity=".55"/><feComposite in2="so" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="bodyIn"/></feMerge>
+    </filter>
+    <filter id="vfx-xl" x="-12%" y="-12%" width="124%" height="130%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="b"/>
+      <feSpecularLighting in="b" surfaceScale="3" specularConstant=".75" specularExponent="16" lighting-color="#fff6e0" result="spec"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+      <feOffset in="SourceAlpha" dx="1.2" dy="1.6" result="off"/>
+      <feComposite in="SourceAlpha" in2="off" operator="out" result="rimTL"/>
+      <feFlood flood-color="#fff" flood-opacity=".28"/><feComposite in2="rimTL" operator="in" result="rim"/>
+      <feOffset in="SourceAlpha" dx="-1.4" dy="-1.8" result="off2"/>
+      <feComposite in="SourceAlpha" in2="off2" operator="out" result="rimBR"/>
+      <feFlood flood-color="#000" flood-opacity=".32"/><feComposite in2="rimBR" operator="in" result="shadeIn"/>
+      <feComposite in="SourceGraphic" in2="specIn" operator="arithmetic" k1="0" k2="1" k3=".42" k4="0" result="lit"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" seed="7" result="noise"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.8 .36" result="grainD"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .7 -.42" result="grainL"/>
+      <feMerge result="body"><feMergeNode in="lit"/><feMergeNode in="grainD"/><feMergeNode in="grainL"/><feMergeNode in="rim"/><feMergeNode in="shadeIn"/></feMerge>
+      <feComposite in="body" in2="SourceAlpha" operator="in" result="bodyIn"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="sb"/><feOffset in="sb" dy="2.2" result="so"/>
+      <feFlood flood-color="#000" flood-opacity=".55"/><feComposite in2="so" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="bodyIn"/></feMerge>
+    </filter>
+    <filter id="vfx-sm" x="-12%" y="-12%" width="124%" height="130%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dx="1" dy="1.3" result="off"/>
+      <feComposite in="SourceAlpha" in2="off" operator="out" result="rimTL"/>
+      <feFlood flood-color="#fff" flood-opacity=".3"/><feComposite in2="rimTL" operator="in" result="rim"/>
+      <feOffset in="SourceAlpha" dx="-1" dy="-1.3" result="off2"/>
+      <feComposite in="SourceAlpha" in2="off2" operator="out" result="rimBR"/>
+      <feFlood flood-color="#000" flood-opacity=".3"/><feComposite in2="rimBR" operator="in" result="shadeIn"/>
+      <feMerge result="body"><feMergeNode in="SourceGraphic"/><feMergeNode in="rim"/><feMergeNode in="shadeIn"/></feMerge>
+      <feComposite in="body" in2="SourceAlpha" operator="in" result="bodyIn"/>
+      <feOffset in="SourceAlpha" dy="1.2" result="so"/><feGaussianBlur in="so" stdDeviation=".7" result="sb"/>
+      <feFlood flood-color="#000" flood-opacity=".5"/><feComposite in2="sb" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="bodyIn"/></feMerge>
+    </filter>
+  </defs></svg>`;
+  (function injectFx() {
+    if (typeof document === 'undefined') return;
+    const add = () => { if (!document.getElementById('vfx-lg')) document.body.insertAdjacentHTML('afterbegin', FX); };
+    if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+  })();
+
+  // Every flat colour becomes a soft gradient (lit from the top left, darker at the bottom right), so
+  // each shape reads as a rounded, shaded surface. Gradients are made once per colour and shared.
+  const madeGrad = new Set();
+  let gradDefs = null;
+  function gradFor(hex) {
+    let h = hex.slice(1).toLowerCase();
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const id = 'vg' + h;
+    if (!madeGrad.has(id)) {
+      madeGrad.add(id);
+      if (!gradDefs) gradDefs = document.getElementById('vfx-defs');
+      const c = '#' + h;
+      if (gradDefs) gradDefs.insertAdjacentHTML('beforeend', `<linearGradient xmlns="http://www.w3.org/2000/svg" id="${id}" x1="0" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="${shade(c, 0.3)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.28)}"/></linearGradient>`);
+    }
+    return `url(#${id})`;
+  }
+  const SKIP_GRAD = new Set(['#0d0e10', '#000', '#000000', 'none']);
+  function shadeFills(inner) {
+    if (typeof document === 'undefined') return inner;
+    return inner.replace(/fill="(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"/g, (m, c) => (SKIP_GRAD.has(c.toLowerCase()) ? m : `fill="${gradFor(c)}"`));
+  }
+
+  function wrap(inner, size, vb, flat) {
     const s = size || 48;
-    return `<svg class="ico" width="${s}" height="${s}" viewBox="${vb || '0 0 64 64'}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+    // a locked silhouette stays a flat shape: no shading or grain
+    if (!flat && !/fill="#(?!0d0e10")[0-9a-fA-F]{3,6}"/.test(inner) && inner.includes(SIL)) flat = true;
+    if (!flat) inner = shadeFills(inner);
+    const fx = flat ? '' : s >= 80 ? 'vfx-xl' : s >= 40 ? 'vfx-lg' : 'vfx-sm';
+    return `<svg class="ico" width="${s}" height="${s}" viewBox="${vb || '0 0 64 64'}" xmlns="http://www.w3.org/2000/svg">${fx ? `<g filter="url(#${fx})">${inner}</g>` : inner}</svg>`;
   }
 
   // ---------------------------------------------------------------- items

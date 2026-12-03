@@ -67,6 +67,7 @@ js/data/production.js  Smithing, Crafting, Fletching, Runecrafting, Herblore, Co
 js/data/utility.js     combat skills, Prayer, Magic, Slayer, Thieving, Agility, Sailing, Necromancy
 js/data/combat.js      monsters, areas, dungeons, bosses, boss gear, Slayer shop
 js/data/meta.js        mastery milestones, skill mastery tiers and buffs, relics, shop, achievements
+css/finish.css         detailed finish: bevels, textures, gilded trims, motion (layered on style.css)
 js/engine.js           state, XP, modifiers, bank, action engine, farming, upgrades, save and offline
 js/combat.js           event-driven combat engine
 js/ui.js, js/pages.js  the interface
