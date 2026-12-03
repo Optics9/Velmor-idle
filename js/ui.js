@@ -61,16 +61,16 @@
   const SIDE = [
     { h: null, items: [['bank', 'Bank', 'bank'], ['shop', 'Shop', 'shop'], ['equipment', 'Equipment', 'equipment']] },
     { h: 'Combat', items: [['combat', 'Combat', 'combat'], 'attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer'] },
-    { h: 'Gathering', group: 'Gathering' },
-    { h: 'Production', group: 'Production' },
-    { h: 'Utility', group: 'Utility' },
+    // passive skills run in the background while you train something else
+    { h: 'Passive', items: ['farming'] },
+    { h: 'Non-combat', skills: s => s.group !== 'Combat' && s.id !== 'farming' },
     { h: 'Progress', items: [['collection', 'Collection Log', 'collection'], ['achievements', 'Achievements', 'achievements'], ['completion', 'Completion', 'completion'], ['statistics', 'Statistics', 'statistics'], ['guide', 'Guide', 'guide'], ['settings', 'Settings', 'settings']] },
   ];
   function sideHtml() {
     let h = '';
     SIDE.forEach(g => {
       if (g.h) h += `<div class="side-group">${esc(g.h)}</div>`;
-      const items = g.group ? R.skillList.filter(s => s.group === g.group).map(s => s.id) : g.items;
+      const items = g.skills ? R.skillList.filter(g.skills).map(s => s.id) : g.items;
       items.forEach(x => {
         if (typeof x === 'string') {
           const s = R.skills[x];
