@@ -1,0 +1,213 @@
+/* Velmor Idle - combat and utility skills content:
+ * Attack, Strength, Defence, Ranged, Magic, Hitpoints, Prayer, Slayer, Thieving, Agility, Necromancy, Sailing. */
+(function () {
+  'use strict';
+  const { slug } = R;
+  let SK = null;
+  function I(name, icon, c1, c2, sell, extra) { return R.item(Object.assign({ name, icon, c1, c2, sell, skill: SK }, extra || {})); }
+  const tm = (lvl, base, step) => +(base + lvl * step).toFixed(2);
+  const val = id => (R.items[id] ? R.items[id].sell : 1);
+  const inVal = inputs => Object.entries(inputs).reduce((a, [k, n]) => a + val(k) * n, 0);
+
+  // ------------------------------------------------------------- combat skills (trained through combat)
+  [['attack', 'Attack', 'Melee accuracy. Unlocks melee weapons.'], ['strength', 'Strength', 'Melee max hit.'], ['defence', 'Defence', 'Evasion and armour requirements.'],
+    ['hitpoints', 'Hitpoints', 'Your health: 10 HP per level.', 10], ['ranged', 'Ranged', 'Bows and crossbows. Accuracy and max hit with ranged weapons.'],
+    ['magic', 'Magic', 'Combat spells powered by runes, plus utility spells.']].forEach(([id, name, desc, start]) => {
+    R.skill({ id, name, group: 'Combat', kind: 'combat', type: id === 'magic' ? 'action' : 'combat', layout: 'recipes', bg: 'bg-arena', desc, startLevel: start, page: id === 'magic' ? null : 'combat', cats: id === 'magic' ? ['Superheat', 'Conjuration'] : [] });
+  });
+
+  // ------------------------------------------------------------- PRAYER
+  SK = 'prayer';
+  R.skill({ id: 'prayer', name: 'Prayer', group: 'Combat', kind: 'produce', layout: 'recipes', bg: 'bg-arcane', verb: 'Bury', page: 'prayer',
+    desc: 'Bury bones for XP and prayer points, then activate prayers in combat for powerful bonuses.', cats: ['Bones'] });
+  R.BONES = [['Bones', '#e9e2d0', 1, 5], ['Big Bones', '#d8ccb0', 15, 15], ['Wyrm Bones', '#b0a080', 30, 40], ['Frost Bones', '#d8eef4', 45, 60], ['Drowned Bones', '#8aa0a0', 55, 80],
+    ['Ashen Bones', '#6a6a6a', 65, 110], ['Abyssal Bones', '#5a3a6a', 75, 150], ['Giant Bones', '#efe6cc', 82, 180], ['Celestial Bones', '#f6f0ff', 95, 260]];
+  R.BONES.forEach(([name, c, lvl, xp]) => {
+    const id = I(name, 'bones', c, null, Math.round(2 + xp / 3), { cat: 'Bones', desc: `Bury for ${xp} Prayer XP and ${Math.round(xp / 5)} prayer points, or grind into dust for Necromancy.`, prayerPoints: Math.round(xp / 5) });
+    R.action('prayer', { id: 'bury_' + id, name: 'Bury ' + name, cat: 'Bones', sub: 'Bones', level: lvl, time: 1.5, inputs: { [id]: 1 }, outputs: [], xp, prayerPoints: Math.round(xp / 5) });
+  });
+  R.prayers = [
+    ['Steady Hand', 1, 1, { combatAcc: 5 }], ['Iron Skin', 4, 1, { dr: 2 }], ['Keen Eye', 8, 1, { rangedDmg: 5 }], ['Inner Spark', 9, 1, { magicDmg: 5 }], ['Burst of Might', 13, 1, { meleeDmg: 5 }],
+    ['Rapid Mending', 18, 1, { hpRegen: 50 }], ['Stone Skin', 25, 2, { dr: 4 }], ['Eagle Eye', 32, 2, { rangedDmg: 10, combatAcc: 3 }], ['Arcane Surge', 34, 2, { magicDmg: 10, combatAcc: 3 }],
+    ['Warrior\'s Fury', 40, 2, { meleeDmg: 10, combatAcc: 3 }], ['Ward of Steel', 46, 2, { dr: 3, mdr: 3, rdr: 3 }], ['Bountiful Harvest', 52, 2, { 'gold:all': 10 }],
+    ['Soul Siphon', 60, 3, { lifesteal: 5 }], ['Smite', 70, 3, { meleeDmg: 15, rangedDmg: 15, magicDmg: 15 }], ['Divine Aegis', 80, 3, { dr: 6, mdr: 6, rdr: 6 }], ['Ascendant', 95, 4, { meleeDmg: 20, rangedDmg: 20, magicDmg: 20, combatAcc: 8 }],
+  ].map(([name, level, cost, mods]) => ({ id: slug(name), name, level, cost, mods }));
+
+  // ------------------------------------------------------------- MAGIC (utility actions + combat spells)
+  SK = 'magic';
+  R.METALS.concat([{ id: 'silver', name: 'Silver', level: 15, ores: { silver_ore: 1 }, coal: 0 }, { id: 'gold', name: 'Gold', level: 35, ores: { gold_ore: 1 }, coal: 0 }, { id: 'platinum', name: 'Platinum', level: 65, ores: { platinum_ore: 1 }, coal: 0 }]).forEach(m => {
+    const inputs = Object.assign({}, m.ores, { fire_rune: 4, nature_rune: 1 }); if (m.coal) inputs.coal = m.coal;
+    R.action('magic', { id: 'superheat_' + m.id, name: `Superheat ${m.name}`, cat: 'Superheat', sub: 'Superheat', level: Math.max(1, Math.min(118, m.level + 5)), time: 2, inputs, outputs: [{ item: m.id + '_bar', qty: 1 }], xp: Math.round(15 + m.level * 1.3) });
+  });
+  [['Conjure Essence', 10, { air_rune: 3, earth_rune: 3 }, 'plain_essence', 4], ['Conjure Charged Essence', 45, { law_rune: 2, nature_rune: 2 }, 'charged_essence', 3],
+    ['Conjure Arcane Essence', 75, { soul_rune: 2, astral_rune: 2 }, 'arcane_essence', 2], ['Bones to Compost', 20, { bones: 2, earth_rune: 2, nature_rune: 1 }, 'compost', 3],
+    ['Stardust Condensation', 60, { astral_rune: 3, stardust: 5 }, 'golden_stardust', 1]].forEach(([name, lvl, inputs, out, q]) =>
+    R.action('magic', { id: slug(name), name, cat: 'Conjuration', sub: 'Conjuration', level: lvl, time: 2.5, inputs, outputs: [{ item: out, qty: q }], xp: Math.round(15 + lvl * 1.4) }));
+  const SPELLS = [['Air Bolt', 1, { air_rune: 1, mind_rune: 1 }], ['Water Bolt', 5, { water_rune: 1, air_rune: 1, mind_rune: 1 }], ['Earth Bolt', 9, { earth_rune: 1, air_rune: 1, mind_rune: 1 }],
+    ['Fire Bolt', 13, { fire_rune: 2, air_rune: 1, mind_rune: 1 }], ['Air Blast', 20, { air_rune: 2, chaos_rune: 1 }], ['Water Blast', 25, { water_rune: 2, air_rune: 2, chaos_rune: 1 }],
+    ['Earth Blast', 30, { earth_rune: 3, air_rune: 2, chaos_rune: 1 }], ['Fire Blast', 35, { fire_rune: 3, air_rune: 2, chaos_rune: 1 }], ['Storm Lance', 42, { air_rune: 4, death_rune: 1 }],
+    ['Tidal Lance', 48, { water_rune: 4, air_rune: 2, death_rune: 1 }], ['Quake Lance', 54, { earth_rune: 4, air_rune: 2, death_rune: 1 }], ['Inferno Lance', 60, { fire_rune: 5, air_rune: 3, death_rune: 1 }],
+    ['Blood Rite', 70, { blood_rune: 2, death_rune: 2 }], ['Soul Rend', 78, { soul_rune: 2, blood_rune: 2 }], ['Astral Nova', 86, { astral_rune: 3, soul_rune: 2 }],
+    ['Void Collapse', 94, { void_rune: 3, astral_rune: 2 }], ['Celestial Judgement', 105, { celestial_rune: 3, void_rune: 2 }]];
+  R.spells = SPELLS.map(([name, level, runes], i) => ({ id: slug(name), name, level, runes, maxHit: Math.round(20 + level * 3.2 + level * level * 0.07), element: ['air', 'water', 'earth', 'fire'][i % 4] }));
+
+  // ------------------------------------------------------------- SLAYER (task-based, combat page)
+  R.skill({ id: 'slayer', name: 'Slayer', group: 'Combat', kind: 'combat', type: 'combat', bg: 'bg-arena', page: 'slayer', desc: 'Take hunt contracts from the Brinwick Huntmaster. Kills on task give Slayer XP and Slayer coins, and unlock Slayer-only areas.' });
+  SK = 'slayer';
+  I('Slayer Coins', 'coin2', '#a02a3a', '#e9e2d0', 0, { cat: 'Currency', desc: 'Earned from Slayer tasks. Spend them in the Slayer shop.' });
+
+  // ------------------------------------------------------------- THIEVING
+  SK = 'thieving';
+  R.skill({ id: 'thieving', name: 'Thieving', group: 'Utility', kind: 'chance', layout: 'cards', bg: 'bg-town', verb: 'Pickpocket', noun: 'target',
+    desc: 'Pickpocket the folk of Velmor for coins, seeds, runes and stolen goods. Failing stuns you briefly.', cats: ['Brinwick Village', 'Mosswater Hamlet', 'Saltmarsh Docks', 'Hollowpine Camp', 'Velmor City', 'Cindercrag Mines', 'Bandit Hideout', 'Frostfjord Harbour', 'High Court', 'Shadow Market', 'Starfall Observatory'] });
+  I('Coin Pouch', 'pouch', '#6a4a2a', null, 0, { cat: 'Openables', type: 'open', open: { gold: [20, 150] }, desc: 'Jingles nicely.' });
+  I('Velvet Purse', 'pouch', '#6a2a5a', '#c9a24a', 0, { cat: 'Openables', type: 'open', open: { gold: [300, 1500] }, desc: 'A noble\'s purse.' });
+  [['Silk Scarf', 'cloth', '#d6304a', 40], ['Forged Papers', 'scroll', '#e9d9b0', 80], ['Sealed Letter', 'scroll', '#c9a24a', 60], ['Signet Ring', 'ring', '#f2c443', 400], ['Guild Key', 'key', '#c9a24a', 250],
+    ['Lockpick Set', 'key', '#8e98a3', 120], ['Pocket Watch', 'coin2', '#c9a24a', 600], ['Jewelled Brooch', 'amulet', '#d6304a', 1200], ['Ducal Seal', 'coin2', '#6a2a5a', 2500], ['Spellbook Page', 'scroll', '#8a5cf0', 1800]]
+    .forEach(([n, ic, c, s]) => I(n, ic, c, null, s, { cat: 'Stolen Goods', desc: 'Stolen goods. Sell them or keep them for your collection.' }));
+  const NPCS = [
+    // Brinwick Village
+    ['Brinwick Farmhand', 1, 'Brinwick Village', '#7a8a3a', [1, 12], [['potato_seed', 3, 0.15], ['onion_seed', 2, 0.08], ['coin_pouch', 1, 0.01]]],
+    ['Fishwife', 5, 'Brinwick Village', '#3a6a8a', [3, 18], [['raw_reedfin', 2, 0.15], ['kelp', 2, 0.05], ['coin_pouch', 1, 0.02]]],
+    ['Village Miller', 7, 'Brinwick Village', '#d8ccb8', [4, 20], [['cabbage_seed', 2, 0.1], ['flax_seed', 2, 0.08], ['coin_pouch', 1, 0.02]]],
+    ['Market Trader', 13, 'Brinwick Village', '#a0482a', [8, 35], [['cabbage_seed', 2, 0.1], ['tomato_seed', 2, 0.08], ['coin_pouch', 1, 0.05]]],
+    ['Town Crier', 25, 'Brinwick Village', '#c9a24a', [12, 50], [['sealed_letter', 1, 0.08], ['forged_papers', 1, 0.02]]],
+    // Mosswater Hamlet
+    ['Peat Cutter', 4, 'Mosswater Hamlet', '#5a4a2a', [2, 14], [['mirewillow_log', 2, 0.1], ['marshwort_seed', 1, 0.05], ['coin_pouch', 1, 0.01]]],
+    ['Bog Herbalist', 11, 'Mosswater Hamlet', '#5a8a5a', [5, 26], [['brightleaf', 2, 0.12], ['marshwort', 2, 0.08], ['vial', 2, 0.1]]],
+    ['Eel Trapper', 15, 'Mosswater Hamlet', '#3a5a4a', [7, 30], [['raw_mire_eel', 2, 0.12], ['rope', 1, 0.05], ['coin_pouch', 1, 0.04]]],
+    ['Mire Smuggler', 19, 'Mosswater Hamlet', '#4a3a2a', [10, 40], [['forged_papers', 1, 0.04], ['silk_scarf', 1, 0.04], ['coin_pouch', 1, 0.06]]],
+    // Saltmarsh Docks
+    ['Drunken Sailor', 9, 'Saltmarsh Docks', '#2a4a6a', [5, 25], [['rope', 1, 0.05], ['silk_scarf', 1, 0.03], ['coin_pouch', 1, 0.03]]],
+    ['Saltmarsh Dockhand', 21, 'Saltmarsh Docks', '#3a5f8a', [10, 40], [['raw_moonpike', 2, 0.1], ['sunken_chest', 1, 0.003], ['sealed_letter', 1, 0.03]]],
+    ['Net Mender', 24, 'Saltmarsh Docks', '#6a8aa0', [11, 45], [['raw_saltmarsh_mackerel', 2, 0.12], ['rope', 2, 0.06], ['pearl', 1, 0.01]]],
+    ['Harbour Master', 36, 'Saltmarsh Docks', '#1d3f6a', [22, 85], [['sealed_letter', 1, 0.08], ['pirate_cache', 1, 0.004], ['coin_pouch', 1, 0.08]]],
+    ['Spice Trader', 63, 'Saltmarsh Docks', '#e0602a', [70, 240], [['sunspice', 2, 0.08], ['peppercorn', 3, 0.1], ['exotic_silk', 1, 0.02]]],
+    // Hollowpine Camp
+    ['Camp Woodcutter', 12, 'Hollowpine Camp', '#7a5a3a', [6, 28], [['thornpine_log', 2, 0.12], ['thornpine_seed', 1, 0.01], ['coin_pouch', 1, 0.03]]],
+    ['Fur Trapper', 18, 'Hollowpine Camp', '#8a6a4a', [9, 36], [['boar_hide', 1, 0.08], ['wolf_hide', 1, 0.05], ['feather', 6, 0.1]]],
+    ['Ranger Scout', 27, 'Hollowpine Camp', '#3a6a3a', [13, 55], [['feather', 10, 0.12], ['bowstring', 2, 0.08], ['lockpick_set', 1, 0.01]]],
+    ['Hermit Druid', 34, 'Hollowpine Camp', '#4a8a4a', [18, 70], [['nature_rune', 4, 0.1], ['thistlebloom_seed', 1, 0.04], ['emberroot_seed', 1, 0.02]]],
+    // Velmor City
+    ['Apprentice Mage', 17, 'Velmor City', '#5a3a8a', [6, 30], [['air_rune', 10, 0.2], ['mind_rune', 10, 0.2], ['spellbook_page', 1, 0.002]]],
+    ['Travelling Bard', 29, 'Velmor City', '#3fae4b', [15, 60], [['bowstring', 3, 0.1], ['silk_scarf', 1, 0.05], ['gem', 1, 0.01]]],
+    ['City Watchman', 33, 'Velmor City', '#4a5a6a', [20, 80], [['steel_dagger', 1, 0.01], ['lockpick_set', 1, 0.02], ['coin_pouch', 1, 0.06]]],
+    ['Gem Merchant', 38, 'Velmor City', '#d6304a', [25, 90], [['gem', 1, 0.05], ['rough_sapphire', 1, 0.02]]],
+    ['Guild Banker', 43, 'Velmor City', '#c9a24a', [40, 150], [['guild_key', 1, 0.02], ['gold_bar', 1, 0.04], ['velvet_purse', 1, 0.005]]],
+    ['Temple Acolyte', 48, 'Velmor City', '#e9e2d0', [30, 110], [['bones', 3, 0.1], ['law_rune', 5, 0.08], ['big_bones', 1, 0.05]]],
+    // Cindercrag Mines
+    ['Tunnel Miner', 31, 'Cindercrag Mines', '#6a5a4a', [15, 60], [['iron_ore', 3, 0.12], ['coal', 3, 0.1], ['small_geode', 1, 0.01]]],
+    ['Mine Foreman', 41, 'Cindercrag Mines', '#8a6a3a', [30, 110], [['gold_ore', 2, 0.08], ['coin_pouch', 1, 0.08], ['sealed_letter', 1, 0.03]]],
+    ['Forge Smelter', 46, 'Cindercrag Mines', '#a0482a', [32, 120], [['iron_bar', 2, 0.1], ['steel_bar', 1, 0.06], ['coal', 4, 0.1]]],
+    ['Ember Prospector', 52, 'Cindercrag Mines', '#e0602a', [45, 160], [['cobalt_ore', 2, 0.1], ['large_geode', 1, 0.01], ['rough_ruby', 1, 0.02]]],
+    // Bandit Hideout
+    ['Bandit Lookout', 39, 'Bandit Hideout', '#6a4a3a', [25, 95], [['coin_pouch', 1, 0.08], ['lockpick_set', 1, 0.03], ['bronze_arrows', 15, 0.1]]],
+    ['Bandit Fence', 50, 'Bandit Hideout', '#5a4a5a', [40, 150], [['silk_scarf', 1, 0.08], ['pocket_watch', 1, 0.01], ['signet_ring', 1, 0.008]]],
+    ['Bandit Lieutenant', 53, 'Bandit Hideout', '#5a3a2a', [50, 170], [['coin_pouch', 2, 0.1], ['duskiron_dagger', 1, 0.01], ['forged_papers', 1, 0.05]]],
+    ['Bandit Queen', 61, 'Bandit Hideout', '#8a2a4a', [65, 230], [['velvet_purse', 1, 0.03], ['jewelled_brooch', 1, 0.006], ['gem', 1, 0.04]]],
+    // Frostfjord Harbour
+    ['Ice Fisher', 57, 'Frostfjord Harbour', '#9fd3e6', [50, 180], [['raw_frostcod', 2, 0.12], ['frostberry', 2, 0.06], ['coin_pouch', 1, 0.06]]],
+    ['Fjord Fur Trader', 64, 'Frostfjord Harbour', '#d8eef4', [70, 240], [['bear_hide', 1, 0.08], ['stag_hide', 1, 0.08], ['velvet_purse', 1, 0.01]]],
+    ['Rune Carver', 70, 'Frostfjord Harbour', '#6a8ad6', [80, 280], [['death_rune', 4, 0.1], ['blood_rune', 2, 0.05], ['spellbook_page', 1, 0.008]]],
+    ['Jarl\'s Steward', 76, 'Frostfjord Harbour', '#c8d8f0', [110, 360], [['silver_bar', 2, 0.08], ['velvet_purse', 1, 0.03], ['signet_ring', 1, 0.01]]],
+    // High Court
+    ['Velmor Noble', 58, 'High Court', '#8a2a3a', [80, 260], [['signet_ring', 1, 0.02], ['velvet_purse', 1, 0.02], ['gem', 1, 0.04]]],
+    ['Court Wizard', 68, 'High Court', '#3a3ad6', [90, 300], [['death_rune', 5, 0.1], ['blood_rune', 3, 0.05], ['spellbook_page', 1, 0.01]]],
+    ['Royal Guard', 74, 'High Court', '#6a7686', [110, 360], [['velmorite_sword', 1, 0.005], ['pocket_watch', 1, 0.02]]],
+    ['Grand Duke', 87, 'High Court', '#6a2a5a', [200, 600], [['ducal_seal', 1, 0.01], ['velvet_purse', 1, 0.05], ['gem', 1, 0.06]]],
+    ['Arch-Magister', 95, 'High Court', '#8a5cf0', [250, 750], [['astral_rune', 8, 0.1], ['void_rune', 3, 0.05], ['spellbook_page', 1, 0.03]]],
+    // Shadow Market
+    ['Master Jeweller', 80, 'Shadow Market', '#f2c443', [140, 420], [['cut_diamond', 1, 0.02], ['jewelled_brooch', 1, 0.01], ['platinum_bar', 1, 0.05]]],
+    ['Black Market Dealer', 84, 'Shadow Market', '#3a3a4a', [160, 480], [['forged_papers', 2, 0.1], ['ducal_seal', 1, 0.008], ['exotic_silk', 1, 0.03]]],
+    ['Guild Assassin', 91, 'Shadow Market', '#2a2232', [200, 620], [['shadow_fang', 1, 0.02], ['death_rune', 8, 0.1], ['lockpick_set', 1, 0.05]]],
+    ['Smuggler King', 99, 'Shadow Market', '#4a2a2a', [280, 850], [['pirate_cache', 1, 0.01], ['leviathan_hoard', 1, 0.001], ['velvet_purse', 1, 0.06]]],
+    ['Shadow Broker', 105, 'Shadow Market', '#2a2232', [400, 1200], [['shadow_cloak', 1, 0.0005], ['ducal_seal', 1, 0.02], ['starstone', 0, 0]]],
+    // Starfall Observatory
+    ['Stargazer', 82, 'Starfall Observatory', '#8fb0ff', [150, 450], [['stardust', 4, 0.12], ['astral_rune', 4, 0.08], ['spellbook_page', 1, 0.01]]],
+    ['Celestial Archivist', 100, 'Starfall Observatory', '#c8d8ff', [300, 900], [['golden_stardust', 2, 0.08], ['celestial_rune', 3, 0.06], ['sealed_letter', 1, 0.05]]],
+    ['High Astronomer', 110, 'Starfall Observatory', '#f0e6ff', [450, 1400], [['celestial_shard', 1, 0.03], ['rough_starstone', 1, 0.01], ['velvet_purse', 1, 0.08]]],
+  ];
+  NPCS.forEach(([name, lvl, cat, c, gold, drops]) => R.action('thieving', { id: slug(name), name, cat, level: lvl, time: 3, success: 0.6, stun: 3000, gold,
+    table: null, outputs: [], loot: drops.filter(d => d[1] > 0).map(d => ({ item: d[0], qty: d[1], chance: d[2] })), art: { type: 'npc', color: c },
+    xp: Math.round(6 + lvl * 1.25), rare: [{ item: 'bandits_lucky_coin', chance: 1 / 20000 }, { item: 'shadow_cloak', chance: 1 / 40000 }, { item: 'kingsguard_signet', chance: 1 / 250000 }] }));
+  I('Bandit\'s Lucky Coin', 'coin2', '#f2c443', '#2a2a2a', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'success:thieving': 4, 'gold:thieving': 10 } }, desc: 'Passive: +4% Thieving success, +10% Thieving gold.' });
+  I('Shadow Cloak', 'cape', '#2a2232', '#6a5a8a', 0, { cat: 'Rare', rare: true, equip: { slot: 'cape', stats: { def: 20, rdef: 20, mdef: 20 }, req: { thieving: 50 }, mods: { 'success:thieving': 5, 'speed:thieving': 5 } }, desc: 'Cape: +5% Thieving success and speed.' });
+  I('Kingsguard Signet', 'ring', '#ffd76a', '#8a2a3a', 0, { cat: 'Rare', rare: true, chase: true, equip: { slot: 'passive', mods: { 'gold:all': 10, 'success:thieving': 5 } }, desc: 'Chase item. Passive: +10% gold from every source, +5% Thieving success.' });
+
+  // ------------------------------------------------------------- AGILITY
+  SK = 'agility';
+  R.skill({ id: 'agility', name: 'Agility', group: 'Utility', kind: 'chance', layout: 'cards', bg: 'bg-forest', verb: 'Run', noun: 'course', page: 'upgrades',
+    desc: 'Run courses for XP and coins, and build obstacles that grant permanent bonuses across Velmor.', cats: ['Courses'] });
+  I('Agility Token', 'coin2', '#3fae4b', '#e9e2d0', 25, { cat: 'Currency', desc: 'Found on agility courses. Used to build obstacles.' });
+  [['Brinwick Rooftops', 1], ['Mosswater Logs', 10], ['Hollowpine Canopy', 20], ['Saltmarsh Docks', 30], ['Cindercrag Cliffs', 40], ['Frostfjord Glacier', 50], ['Sunken Spires', 60],
+    ['Throne Ramparts', 70], ['Sky Bridges', 80], ['Starfall Peaks', 90], ['Celestial Steps', 105]].forEach(([name, lvl], i) =>
+    R.action('agility', { id: slug(name), name, cat: 'Courses', level: lvl, time: tm(lvl, 6, 0.06), success: 0.7, stun: 2000, gold: [lvl * 2, lvl * 5 + 10],
+      outputs: [], loot: [{ item: 'agility_token', qty: 1 + Math.floor(i / 3), chance: 0.25 }], art: { type: 'course', color: R.TIER_COLORS[i] },
+      rare: [{ item: 'featherlight_boots', chance: 1 / 25000 }] }));
+  I('Featherlight Boots', 'boots', '#e6e2d8', '#3fae4b', 0, { cat: 'Rare', rare: true, equip: { slot: 'boots', stats: { def: 10, rdef: 12, mdef: 10 }, req: { agility: 40 }, mods: { 'speed:agility': 5, 'speed:all': 1 } }, desc: 'Boots: Agility 5% faster, every skill 1% faster.' });
+  const OBST = [['Balance Beam', { 'speed:all': 1 }], ['Rope Swing', { 'xp:agility': 5 }], ['Stepping Stones', { 'success:thieving': 3 }], ['Climbing Wall', { 'speed:mining': 3, 'speed:woodcutting': 3 }],
+    ['Monkey Bars', { 'xp:all': 1 }], ['Zip Line', { 'speed:fishing': 3, 'speed:hunting': 3 }], ['Pit Jump', { dr: 2 }], ['Tightrope', { combatAcc: 3 }], ['Log Roll', { 'double:woodcutting': 3 }],
+    ['Cargo Net', { 'speed:sailing': 4 }], ['Water Crossing', { 'double:fishing': 3 }], ['Fire Hoops', { 'xp:firemaking': 6 }], ['Spike Run', { meleeDmg: 3, rangedDmg: 3, magicDmg: 3 }],
+    ['Wall Run', { 'speed:all': 1 }], ['Ledge Shimmy', { 'gold:all': 4 }], ['Glide Platform', { 'speed:archaeology': 4, 'speed:astrology': 4 }], ['Pendulum Blades', { hpRegen: 30 }],
+    ['Cloud Leap', { 'xp:all': 1 }], ['Star Vault', { 'double:all': 1 }], ['Celestial Bound', { 'speed:all': 2, 'xp:all': 1 }]];
+  OBST.forEach(([name, mods], i) => R.upgrade('agility', { id: slug(name), name, group: 'Obstacles', level: Math.min(110, 1 + i * 5),
+    costs: { gold: Math.round(500 * Math.pow(1.45, i)), items: { agility_token: 5 + i * 5, [R.TREES[Math.min(13, Math.floor(i * 0.7))].id + '_plank']: 10 + i * 4, rope: 2 + i } }, mods, xp: 100 + i * 150 }));
+
+  // ------------------------------------------------------------- SAILING
+  SK = 'sailing';
+  R.skill({ id: 'sailing', name: 'Sailing', group: 'Utility', kind: 'gather', layout: 'cards', bg: 'bg-water', verb: 'Set Sail', noun: 'voyage', page: 'upgrades',
+    desc: 'Sail voyages to distant shores for exotic goods, treasure and rare materials. Upgrade your ship to reach further waters.', cats: ['Voyages'] });
+  const GOODS = [['Sunspice', 'spice', '#ff9a3a', 30], ['Peppercorn', 'seed', '#2a2a2a', 20], ['Cinnamon Bark', 'bark', '#a0602a', 35], ['Exotic Silk', 'cloth', '#d6304a', 120], ['Whale Ivory', 'horn', '#f6f0e0', 200],
+    ['Coconut', 'fruit', '#8a5a3a', 15], ['Cocoa Beans', 'seed', '#5a3a2a', 40], ['Tea Leaves', 'herb', '#3a6a3a', 30], ['Indigo Dye', 'vialc', '#3a3a9a', 60], ['Crimson Dye', 'vialc', '#a01a2a', 60],
+    ['Sea Silk', 'cloth', '#3fd6b0', 220], ['Pirate Doubloon', 'coin2', '#f2c443', 300], ['Ship in a Bottle', 'vial', '#8ad6e6', 500], ['Navigator\'s Chart', 'scroll', '#e9d9b0', 350],
+    ['Mermaid Scale', 'shell', '#3fd6b0', 700], ['Storm Pearl', 'pearl', '#6a8aff', 900], ['Leviathan Tooth', 'claw', '#e6e2d8', 1200], ['Spirit Coral', 'crystal', '#c8a8ff', 1000],
+    ['Starlit Sand', 'stone', '#e6e0ff', 1500], ['Comet Shard', 'crystal', '#6ab0ff', 2500], ['Ironwood Log', 'log', '#4a3a2a', 180]];
+  GOODS.forEach(([n, ic, c, s]) => I(n, ic, c, null, s, { cat: 'Exotic Goods', desc: 'Exotic goods from distant shores.' }));
+  I('Treasure Map', 'map', '#e9d9b0', '#a02a2a', 0, { cat: 'Openables', type: 'open', open: { gold: [2000, 9000], table: [{ item: 'pirate_doubloon', qty: [2, 6], weight: 20 }, { item: 'rough_diamond', qty: [1, 1], weight: 6 }, { item: 'storm_pearl', qty: [1, 1], weight: 6 }] }, desc: 'X marks the spot.' });
+  I('Exotic Fruit Crate', 'chest', '#a0602a', '#3fae4b', 0, { cat: 'Openables', type: 'open', open: { table: [{ item: 'coconut', qty: [3, 8], weight: 20 }, { item: 'starfruit', qty: [1, 3], weight: 5 }, { item: 'sunpeach_sapling', qty: [1, 1], weight: 3 }, { item: 'starapple_sapling', qty: [1, 1], weight: 1 }] } });
+  const g = id => slug(id);
+  const VOY = [['Coastal Run', 1, 0, ['coconut', 'kelp', 'spiral_shell', 'peppercorn']], ['Fishing Banks', 8, 0, ['raw_lake_bream', 'raw_sand_flounder', 'kelp', 'pearl']],
+    ['Saltmarsh Trade Route', 15, 1, ['peppercorn', 'tea_leaves', 'cinnamon_bark', 'exotic_fruit_crate']], ['Isle of Gulls', 22, 1, ['feather', 'bird_egg', 'coconut', 'storm_feather']],
+    ['Amber Archipelago', 30, 2, ['rough_amber', 'amberdrop_resin', 'sunspice', 'cocoa_beans']], ['Spice Coast', 38, 2, ['sunspice', 'cinnamon_bark', 'indigo_dye', 'crimson_dye', 'exotic_silk']],
+    ['Frostfjord Passage', 46, 3, ['raw_frostcod', 'whale_ivory', 'glacite_ore', 'navigators_chart']], ['Pirate Haven', 54, 3, ['pirate_doubloon', 'treasure_map', 'ship_in_a_bottle', 'exotic_silk']],
+    ['Sunken City Salvage', 62, 4, ['coral_fragment', 'mermaid_scale', 'sea_silk', 'drowned_bones']], ['Abyssal Crossing', 72, 4, ['kraken_ink', 'storm_pearl', 'leviathan_tooth', 'ambergris']],
+    ['Leviathan Grounds', 82, 5, ['leviathan_tooth', 'whale_ivory', 'spirit_coral', 'black_pearl']], ['Edge of the World', 95, 5, ['ironwood_log', 'spirit_coral', 'comet_shard', 'treasure_map']],
+    ['Starlit Voyage', 108, 6, ['starlit_sand', 'comet_shard', 'celestial_shard', 'raw_starfin']]];
+  VOY.forEach(([name, lvl, hull, loot], i) => R.action('sailing', { id: g(name), name, cat: 'Voyages', level: lvl, time: tm(lvl, 15, 0.35), needUpgrade: hull ? 'hull_' + hull : null,
+    table: loot.map((it, k) => ({ item: it, qty: [1, 2 + Math.floor(i / 3)], weight: 10 - k * 2 })), gold: [lvl * 10, lvl * 30], art: { type: 'ship', color: R.TIER_COLORS[i % 13] },
+    rare: [{ item: 'captains_spyglass', chance: 1 / 4000 }, { item: 'compass_of_the_endless_sea', chance: 1 / 60000 }] }));
+  I('Captain\'s Spyglass', 'lens', '#c9a24a', '#3a6a8a', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'speed:sailing': 5, 'rare:sailing': 25 } }, desc: 'Passive: Sailing 5% faster, +25% Sailing rare chance.' });
+  I('Compass of the Endless Sea', 'compass', '#ffd76a', '#3fd6b0', 0, { cat: 'Rare', rare: true, chase: true, equip: { slot: 'passive', mods: { 'speed:sailing': 8, 'double:sailing': 8, 'gold:all': 5 } }, desc: 'Chase item. Passive: Sailing 8% faster, +8% double cargo, +5% gold.' });
+  [1, 2, 3, 4, 5, 6].forEach(t => R.upgrade('sailing', { id: 'hull_' + t, name: `Hull ${['I', 'II', 'III', 'IV', 'V', 'VI'][t - 1]}`, group: 'Hull', level: Math.min(110, t * 14), requires: t > 1 ? 'hull_' + (t - 1) : null,
+    costs: { gold: 2000 * t * t, items: { [R.TREES[Math.min(13, t * 2)].id + '_plank']: 40 * t, [R.METALS[Math.min(12, t * 2)].id + '_nails']: 60 * t, rope: 10 * t } }, mods: {}, xp: 400 * t, desc: 'Unlocks further voyages.' }));
+  [1, 2, 3, 4].forEach(t => R.upgrade('sailing', { id: 'sails_' + t, name: `Sails ${['I', 'II', 'III', 'IV'][t - 1]}`, group: 'Sails', level: Math.min(110, 10 + t * 20), requires: t > 1 ? 'sails_' + (t - 1) : null,
+    costs: { gold: 1500 * t * t, items: { [R.CLOTHS[Math.min(7, t)].cloth]: 20 * t, rope: 15 * t } }, mods: { 'speed:sailing': 5 }, xp: 300 * t }));
+  [1, 2, 3].forEach(t => R.upgrade('sailing', { id: 'cargo_' + t, name: `Cargo Hold ${['I', 'II', 'III'][t - 1]}`, group: 'Cargo', level: 20 + t * 25, requires: t > 1 ? 'cargo_' + (t - 1) : null,
+    costs: { gold: 3000 * t * t, items: { [R.TREES[3 + t * 3].id + '_plank']: 50 * t, [R.METALS[2 + t * 3].id + '_bar']: 20 * t } }, mods: { 'double:sailing': 5 }, xp: 500 * t }));
+  R.upgrade('sailing', { id: 'crows_nest', name: 'Crow\'s Nest', group: 'Rigging', level: 40, costs: { gold: 20000, items: { lens: 2, frostyew_plank: 40, rope: 30 } }, mods: { 'rare:sailing': 30 }, xp: 2000 });
+
+  // ------------------------------------------------------------- NECROMANCY
+  SK = 'necromancy';
+  R.skill({ id: 'necromancy', name: 'Necromancy', group: 'Utility', kind: 'produce', layout: 'recipes', bg: 'bg-arcane', verb: 'Perform', desc: 'Grind bones and bind souls into thrall sigils: combat companions that fight beside you.',
+    cats: ['Rituals', 'Thralls'] });
+  I('Soul Fragment', 'soul', '#9fdcf5', null, 25, { cat: 'Souls', desc: 'Dropped by slain monsters. Necromancy binds them.' });
+  I('Greater Soul', 'soul', '#c8a8ff', null, 120, { cat: 'Souls', desc: 'A powerful soul from strong monsters.' });
+  [['Bone Dust', { bones: 2 }, 1], ['Coarse Bone Dust', { big_bones: 1 }, 15], ['Wyrmbone Dust', { wyrm_bones: 1 }, 30], ['Frostbone Dust', { frost_bones: 1 }, 45], ['Ashbone Dust', { ashen_bones: 1 }, 65],
+    ['Necrotic Ink', { bone_dust: 3, kraken_ink: 1 }, 40], ['Spectral Essence', { soul_fragment: 2, death_rune: 2 }, 35], ['Soul Lantern', { lantern: 1, greater_soul: 1 }, 70], ['Ectoplasm', { soul_fragment: 3, ghostcap: 1 }, 25]].forEach(([name, inputs, lvl]) => {
+    const id = I(name, name.includes('Dust') ? 'ash' : name.includes('Lantern') ? 'lantern' : 'vialc', name.includes('Wyrm') ? '#b0a080' : name.includes('Frost') ? '#d8eef4' : name.includes('Ash') ? '#6a6a6a' : name.includes('Ink') ? '#1a1a2a' : '#9fdcf5', null, 1, { cat: 'Necromancy', desc: 'A necromantic material.' });
+    R.action('necromancy', { id, name, cat: 'Rituals', sub: 'Rituals', level: lvl, time: 2.5, inputs, outputs: [{ item: id, qty: 1 }] });
+    R.items[id].sell = Math.round(inVal(inputs) * 1.3 + 2);
+  });
+  const THRALLS = [['Skeletal Thrall', { meleeDmg: 4 }], ['Ghostly Archer', { rangedDmg: 4 }], ['Spectral Mage', { magicDmg: 4 }], ['Bone Guardian', { dr: 3 }], ['Wraith Lord', { meleeDmg: 3, rangedDmg: 3, magicDmg: 3, lifesteal: 2 }]];
+  [['Lesser', 1, 'bone_dust', 'soul_fragment'], ['Greater', 2, 'necrotic_ink', 'spectral_essence'], ['Ancient', 3, 'ashbone_dust', 'soul_lantern']].forEach(([tier, t, a, b], ti) => {
+    THRALLS.forEach(([name, mods], i) => {
+      const m = {}; for (const k in mods) m[k] = mods[k] * t;
+      const id = I(`${tier} ${name} Sigil`, 'sigil', ['#9fdcf5', '#c8a8ff', '#ffd76a'][ti], null, 1, { cat: 'Thralls', familiar: { skill: 'combat', mods: m }, desc: 'Combat companion: uses a charge per attack.' });
+      const inputs = { [a]: 2 + i, [b]: 1 + Math.floor(i / 2) };
+      R.action('necromancy', { id, name: `${tier} ${name} Sigil`, cat: 'Thralls', sub: tier, level: Math.min(110, 5 + i * 6 + ti * 35), time: 3, inputs, outputs: [{ item: id, qty: 20 }] });
+      R.items[id].sell = Math.max(1, Math.round(inVal(inputs) * 1.2 / 20));
+    });
+  });
+  I('Gravecaller\'s Skull', 'skull', '#e9e2d0', '#9fdcf5', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'double:necromancy': 5, lifesteal: 2 } }, desc: 'Passive: +5% double Necromancy output, 2% lifesteal in combat.' });
+  R.actions.necromancy.forEach(a => { a.rare = [{ item: 'gravecallers_skull', chance: 1 / 20000 }]; });
+})();

@@ -1,0 +1,97 @@
+# Velmor Idle design
+
+This document covers the five design steps from section 14 of the development plan. The code follows it; when one changes, update the other.
+
+## 1. Skill architecture
+
+There are 33 skills, grouped the way the plan groups them.
+
+| Group | Skills |
+| --- | --- |
+| Gathering | Mining, Woodcutting, Fishing, Farming, Foraging, Hunting, Archaeology, Astrology |
+| Production | Smithing, Crafting, Fletching, Runecrafting, Herblore, Cooking, Summoning, Enchanting, Construction, Firemaking, Alchemy, Jewelcrafting, Leatherworking |
+| Combat and utility | Attack, Strength, Defence, Ranged, Magic, Hitpoints, Prayer, Slayer, Thieving, Agility, Necromancy, Sailing |
+
+Every non-combat skill except Farming runs on one generic **action engine**. A skill is a data record. Its actions are data records with:
+
+- `level`, `time` (seconds), `xp`, `masteryXp`
+- `inputs` (items consumed) and `outputs` (items produced), or a weighted `table` for loot-style skills
+- `success` (base chance) and `stun` (failure penalty), for Thieving, Hunting, Agility and Sailing
+- `crit` (chance of a critical success: double output and +50% XP)
+- `rare` (list of rare drops with chances), `gold` (coin range)
+- `req` (other-skill level requirements), `tool` (tool category it uses)
+
+Skill-specific behaviour is expressed as data, never as per-item code:
+
+- **Farming** uses plots that grow in real time (so offline growth is exact).
+- **Astrology** produces no items. Each study gives insight (1 + floor(level/15), doubled by double chance) and may discover one of the constellation's 8 stars: the first study always does, then the chance is rareMult / (50 + 40 × stars found). Each linked skill has three bonuses of 5 ranks: XP (1 star), speed or a special combat bonus (3 stars), double chance or a second special (6 stars). Rank r costs base × r insight, base = (40 + 6 × level) × (1, 2, 3). Stardust is now a Mining resource (Starfall).
+- **Construction, Agility, Sailing** have one-time **upgrades** (rooms, obstacles, ship parts) that cost items and grant permanent modifiers.
+- **Summoning and Necromancy** make familiars and thralls that sit in companion slots and grant modifiers while they have charges.
+- **Herblore** potions sit in a per-skill potion slot and grant modifiers while they have charges.
+- **Prayer** buries bones for XP and prayer points; prayers are toggled in combat.
+- **Slayer** is task-based and gates Slayer areas.
+- **Magic** has utility spells (run as actions) and combat spells (consume runes per cast).
+
+## 2. Item economy and cross-skill dependencies
+
+| Producer | Consumers |
+| --- | --- |
+| Mining: ores, coal, stone, clay, sand, gems, essence, minerals, stardust (Starfall) | Smithing, Jewelcrafting, Crafting, Runecrafting, Construction, Alchemy |
+| Woodcutting: logs, bark, sap, tree seeds, nests | Firemaking, Fletching, Construction, Crafting (staves), Leatherworking (tannin), Alchemy, Farming |
+| Fishing: raw fish, pearls, shells, kelp | Cooking, Jewelcrafting, Herblore, Alchemy |
+| Farming: crops, herbs, fibres, fruit | Cooking, Herblore, Crafting |
+| Foraging: herbs, berries, mushrooms, flowers, roots | Herblore, Cooking, Alchemy, Summoning |
+| Hunting: hides, meat, feathers, furs, horns | Leatherworking, Cooking, Fletching, Summoning |
+| Archaeology: artefacts, fossils, relic fragments | Alchemy, Enchanting, Collection log |
+| Smithing: bars, melee gear, tools, arrowheads, bolt tips, nails | Combat, Mining/Woodcutting/Fishing (tools), Fletching, Construction, Jewelcrafting |
+| Crafting: string, cloth, robes, staves, glass, vials | Fletching, Magic combat, Herblore |
+| Fletching: arrows, bolts, bows, crossbows, javelins | Ranged combat |
+| Runecrafting: runes | Magic, Enchanting |
+| Herblore: potions | All skills and combat |
+| Cooking: food | Combat |
+| Jewelcrafting: cut gems, rings, amulets | Combat, Enchanting |
+| Enchanting: enchanted jewellery | Combat and skilling (passive bonuses) |
+| Leatherworking: leather armour | Ranged combat |
+| Combat: bones, hides, souls, seeds, herbs, gems, rare gear | Prayer, Necromancy, Leatherworking, Farming, Herblore |
+| Thieving and Sailing: coins, exotic goods | Shop, Alchemy, Cooking |
+
+Higher tiers of production need inputs from more skills (for example top-tier robes need cloth, a cut gem and runes).
+
+## 3. Formulas
+
+- **XP curve:** each level costs `round(60 * 1.105^l + 8l)` XP. Level 99 needs about 11.2M XP. Levels go to 120 (post-99 content).
+- **Action XP:** `round(time * (4 + level * 0.75))` unless an action overrides it.
+- **Action time:** gathering 3 to 9 seconds, rising with level; production 2 to 4 seconds.
+- **Mastery XP per action:** half of the action's XP. Mastery uses the skill curve divided by 10 (mastery 99 is about 1.1M mastery XP).
+- **Mastery milestones** (per action) at 10, 25, 50, 75 and 99, defined per skill type in data:
+  - gathering: double chance, speed, rare chance, more double chance, +1 item
+  - production: preserve chance, speed, double output, more preserve, speed and double
+  - chance-based: success, speed, rare chance, more success, double loot
+- **Skill mastery** (`R.skillAch`, `R.skillBuffs`, `R.skillStep` in meta.js): each skill has 18 challenge ladders x 6 tiers = 108 achievements (Summoning 114). Tier points are Beginner 1, Novice 2, Intermediate 3, Advanced 5, Expert 8, Elite 12, so 558 points per skill. Plain training (levels, action counts, XP, mastery levels, rare drops) never counts. Skilling ladders: potion actions (total, while away, distinct actions, per level band), potions drunk, companion actions, full-kit actions (total, distinct, per band, while away, lucky rewards), familiar charges, speed/XP/rare/double bonus builds (`G.buildValue`, excluding the skill's own mastery buffs), Astrology ranks for the skill and stars of its constellation. Combat ladders (per style): flawless kills at or above your level, boss, world boss and flawless boss kills, kills 10+ levels above you (also flawless), kills with a potion, a prayer or both, distinct monsters killed flawlessly, kills in a full armour set, Slayer task kills, dungeon runs and distinct dungeons, a bonus build and a gear stat total (scaled from the best gear in the game). Every 20 points gives `R.skillStep` (+0.5% skill XP and a small main bonus); six bigger buffs sit at 6%, 19%, 39%, 61%, 81% and 100% of the points. `G.sachValue(check)` returns the progress number for any ladder.
+- **Mastery pool** per skill: average mastery level across actions. It is now one of the achievement ladders and gives no bonus by itself. All actions at 99 unlocks that skill's **relic** (a permanent passive).
+- **Progress bars** for the running action and combat attack timers update every animation frame (`UI.fast`) with a CSS transform, so they fill smoothly.
+- **Success chance:** `base + (level - required) * 1%` plus modifiers, capped at 98%.
+- **Interval:** `time * (1 - speed modifiers)`, never below 25% of base.
+
+## 4. Combat and equipment progression
+
+- Three combat styles with a triangle: melee beats ranged, ranged beats magic, magic beats melee (+15% damage, and 15% less damage taken from the weak style).
+- Accuracy rating `(level + 8) * (accuracy bonus + 64)`; evasion the same from Defence (magic evasion blends Defence and Magic). Hit chance compares the two.
+- Melee max hit from Strength and strength bonus; ranged from Ranged and ammo strength; magic from the spell's base and magic damage bonus.
+- Equipment slots: helmet, body, legs, gloves, boots, cape, amulet, ring, weapon, shield, ammo, plus three passive slots for rare items, a tool slot per gathering skill, a potion slot per skill and two companion slots.
+- Armour sets: 13 metal tiers (melee, Smithing), 8 leather tiers (ranged, Leatherworking) and 8 robe tiers (magic, Crafting). Each set has helmet, body, legs, gloves and boots, and wearing all five gives a set bonus.
+- Weapons: daggers, swords, scimitars, longswords, maces, battleaxes, warhammers, spears, shortbows, longbows, crossbows, javelins, staves and wands.
+- Areas, Slayer areas, dungeons (a chain of monsters ending in a boss) and world bosses. Monsters drop materials for skilling.
+
+## 5. Offline progression
+
+- The game saves every 10 seconds and on close, storing a timestamp.
+- On load, elapsed time (capped at 24 hours) is simulated with the same `tick()` code used live, so results match online play exactly: completions, inputs consumed, XP, mastery XP, rare drops, potion and companion charges, combat kills and food use.
+- Ticks are event driven: a tick of any length processes every completion inside it, so simulation runs in large steps.
+- Farming plots store their planting time and grow by wall clock.
+- A summary modal lists time away, XP per skill, items gained and used, kills and anything that stopped the action.
+
+## Integrity rules
+
+- Inventory changes go through `addItem` and `removeItem`; `removeItem` refuses to go negative, and inputs are checked before anything is consumed.
+- All content is registered through the data registry; on boot a validator checks every referenced item, skill and monster id exists.
