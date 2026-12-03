@@ -57,6 +57,16 @@ Skill-specific behaviour is expressed as data, never as per-item code:
 
 Higher tiers of production need inputs from more skills (for example top-tier robes need cloth, a cut gem and runes).
 
+### Skill upgrades (shop)
+
+Every skill has a line of 20 small upgrades in the Shop (`R.skillShop`, data in `js/data/meta.js`, state in `S.skillShop[skill] = ranks bought`). They are bought in order. Rank r (0-based) needs:
+
+- that skill at level `1 + 6r` (1 to 115);
+- `250 * 1.55^r` gold, rounded (250 up to about 1M; about 2.9M for a whole line);
+- `15 + 10r` of a material made by another skill, from the best item that skill makes at or below the rank's level. Each skill draws on two other skills, alternating rank by rank (`SHOP_POOLS`), so every line pulls on two other skills.
+
+Each rank gives one small bonus from a four-step cycle, so a full line adds roughly: gathering +5% XP, 5% faster, +5% double, +25% rare chance; production +5% XP, +5% preserve, +5% double, 5% faster; chance skills +5% XP, +5% success, +15% gold, +5% double; farming +5% XP, +10% growth, +15% yield; combat skills +5% XP and a few percent of their main combat stat.
+
 ## 3. Formulas
 
 - **XP curve:** each level costs `round(60 * 1.105^l + 8l)` XP. Level 99 needs about 11.2M XP. Levels go to 120 (post-99 content).

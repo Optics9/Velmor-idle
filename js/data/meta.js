@@ -192,6 +192,73 @@
     ['potato_seed', 8], ['flax_seed', 10], ['brightleaf_seed', 25], ['pale_birch_seed', 60], ['plain_essence', 6], ['bronze_arrows', 3], ['air_rune', 5], ['mind_rune', 5]]
     .filter(([id]) => R.items[id]);
 
+  // ------------------------------------------------------------- skill upgrades (shop, one line per skill)
+  // Twenty small ranks per skill. Each rank needs a higher level in that skill, more gold, and a
+  // higher level material made by another skill, so every line pulls on two other skills.
+  R.SKILL_SHOP_RANKS = 20;
+  const SHOP_POOLS = {
+    mining: ['woodcutting/Trees', 'cooking/Fish'], woodcutting: ['smithing/Smelting', 'cooking/Pies'], fishing: ['construction/Planks', 'foraging/Roots'],
+    foraging: ['smithing/Smelting', 'cooking/Stews'], hunting: ['fletching/Arrows', 'foraging/Berries'], archaeology: ['jewelcrafting/Gem Cutting', 'construction/Planks'],
+    astrology: ['mining/Gems', 'runecrafting/Runes'], farming: ['smithing/Smelting', 'construction/Planks'], smithing: ['mining/Ores', 'woodcutting/Trees'],
+    crafting: ['foraging/Wilds', 'jewelcrafting/Gem Cutting'], runecrafting: ['mining/Essence', 'jewelcrafting/Gem Cutting'], fletching: ['woodcutting/Trees', 'smithing/Smelting'],
+    jewelcrafting: ['mining/Gems', 'smithing/Smelting'], leatherworking: ['hunting', 'smithing/Smelting'], cooking: ['fishing', 'farming/allotment'],
+    herblore: ['foraging/Herbs', 'mining/Minerals'], summoning: ['hunting', 'runecrafting/Runes'], enchanting: ['runecrafting/Runes', 'jewelcrafting/Gem Cutting'],
+    construction: ['smithing/Smelting', 'mining/Stone'], firemaking: ['woodcutting/Trees', 'foraging/Roots'], alchemy: ['herblore/Potion Bases', 'mining/Minerals'],
+    attack: ['smithing/Smelting', 'cooking/Fish'], strength: ['cooking/Meat', 'herblore/Combat Potions'], defence: ['smithing/Smelting', 'leatherworking/Tanning'],
+    hitpoints: ['cooking/Fish', 'foraging/Berries'], ranged: ['fletching/Arrows', 'leatherworking/Tanning'], magic: ['runecrafting/Runes', 'crafting/Staves'],
+    prayer: ['foraging/Flowers', 'construction/Masonry'], slayer: ['herblore/Combat Potions', 'fletching/Bolts'], thieving: ['leatherworking/Tanning', 'jewelcrafting/Gem Cutting'],
+    agility: ['cooking/Stews', 'leatherworking/Tanning'], sailing: ['construction/Planks', 'smithing/Smelting'], necromancy: ['foraging/Mushrooms', 'runecrafting/Runes'],
+  };
+  const SHOP_LINE = {
+    mining: 'Tempered Picks', woodcutting: 'Honed Axes', fishing: 'Sturdy Tackle', foraging: 'Gatherer\'s Satchel', hunting: 'Tracker\'s Kit', archaeology: 'Fine Brushes',
+    astrology: 'Polished Lenses', farming: 'Rich Tilth', smithing: 'Balanced Hammers', crafting: 'True Needles', runecrafting: 'Focused Altars', fletching: 'Keen Knives',
+    jewelcrafting: 'Steady Loupes', leatherworking: 'Tanner\'s Vats', cooking: 'Seasoned Pans', herblore: 'Clean Vials', summoning: 'Bound Circles', enchanting: 'Resonant Wands',
+    construction: 'Sound Tools', firemaking: 'Dry Tinder', alchemy: 'Pure Crucibles', attack: 'Weapon Drills', strength: 'Heavy Training', defence: 'Shield Drills',
+    hitpoints: 'Hearty Rations', ranged: 'Fletched Sights', magic: 'Attuned Focus', prayer: 'Quiet Shrines', slayer: 'Hunter\'s Notes', thieving: 'Light Fingers',
+    agility: 'Trail Shoes', sailing: 'Tarred Rigging', necromancy: 'Grave Wards',
+  };
+  // what each rank gives, in turn (rank 1 gives the first, rank 2 the second, ...)
+  const SHOP_MODS = {
+    gather: s => [{ ['xp:' + s]: 1 }, { ['speed:' + s]: 1 }, { ['double:' + s]: 1 }, { ['rare:' + s]: 5 }],
+    produce: s => [{ ['xp:' + s]: 1 }, { ['preserve:' + s]: 1 }, { ['double:' + s]: 1 }, { ['speed:' + s]: 1 }],
+    chance: s => [{ ['xp:' + s]: 1 }, { ['success:' + s]: 1 }, { ['gold:' + s]: 3 }, { ['double:' + s]: 1 }],
+    farming: () => [{ 'xp:farming': 1 }, { 'growth:farming': 2 }, { 'yield:farming': 2 }, { 'yield:farming': 1 }],
+    attack: () => [{ 'xp:attack': 1 }, { combatAcc: 0.5 }, { combatAcc: 0.5 }, { meleeDmg: 0.25 }],
+    strength: () => [{ 'xp:strength': 1 }, { meleeDmg: 0.5 }, { meleeDmg: 0.5 }, { combatAcc: 0.25 }],
+    defence: () => [{ 'xp:defence': 1 }, { dr: 0.25 }, { dr: 0.25 }, { hpRegen: 2 }],
+    hitpoints: () => [{ 'xp:hitpoints': 1 }, { hpRegen: 3 }, { foodHeal: 1 }, { foodHeal: 1 }],
+    ranged: () => [{ 'xp:ranged': 1 }, { rangedDmg: 0.5 }, { ammoSave: 2 }, { rangedDmg: 0.5 }],
+    magic: () => [{ 'xp:magic': 1 }, { magicDmg: 0.5 }, { magicDmg: 0.5 }, { combatAcc: 0.25 }],
+    prayer: () => [{ 'xp:prayer': 1 }, { prayerSave: 1 }, { prayerSave: 1 }, { hpRegen: 1 }],
+    slayer: () => [{ 'xp:slayer': 1 }, { slayerCoins: 3 }, { slayerDmg: 0.5 }, { slayerDmg: 0.5 }],
+  };
+  // materials a pool offers, lowest level first: 'skill/Category', 'skill' (all of it) or 'farming/<plot type>'
+  const poolItems = spec => {
+    const [sk, cat] = spec.split('/');
+    let list;
+    if (sk === 'farming') list = (R.farming.crops[cat] || []).map(c => ({ item: c.crop, level: c.level }));
+    else list = (R.actions[sk] || []).filter(a => !cat || a.cat === cat).map(a => ({ item: a.outputs && a.outputs[0] && a.outputs[0].item, level: a.level }));
+    const seen = new Set();
+    return list.filter(x => x.item && R.items[x.item] && !seen.has(x.item) && seen.add(x.item)).sort((a, b) => a.level - b.level).map(x => Object.assign(x, { skill: sk }));
+  };
+  R.skillShop = {};
+  R.skillList.forEach(sk => {
+    const s = sk.id, pools = (SHOP_POOLS[s] || []).map(poolItems);
+    if (pools.length < 2 || pools.some(p => !p.length)) return;
+    const kind = SHOP_MODS[s] ? s : SHOP_MODS[sk.kind] ? sk.kind : 'produce';
+    const cycle = SHOP_MODS[kind](s);
+    const ranks = [];
+    for (let r = 0; r < R.SKILL_SHOP_RANKS; r++) {
+      const level = 1 + r * 6;
+      const pool = pools[r % 2];
+      // the best material the other skill makes at about this level (the cheapest one if none is that low)
+      const mat = pool.filter(x => x.level <= level).pop() || pool[0];
+      ranks.push({ rank: r + 1, name: `${SHOP_LINE[s] || sk.name + ' Upgrade'} ${r + 1}`, level, gold: Math.round(250 * Math.pow(1.55, r) / 10) * 10,
+        items: { [mat.item]: 15 + r * 10 }, from: mat.skill, mods: cycle[r % cycle.length] });
+    }
+    R.skillShop[s] = { line: SHOP_LINE[s] || sk.name + ' Upgrades', ranks };
+  });
+
   // ------------------------------------------------------------- achievements (generated)
   const A = (id, name, desc, cat, check, pts) => R.achievements.push({ id, name, desc, cat, check, pts: pts || 10 });
   R.skillList.forEach(s => A(`${s.id}_120`, `${s.name} 120`, `Reach level 120 ${s.name}.`, 'Skills', { type: 'level', skill: s.id, level: 120 }, 60));

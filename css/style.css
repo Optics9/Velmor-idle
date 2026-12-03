@@ -630,3 +630,38 @@ table.plain td.r, table.plain th.r { text-align: right; }
 @keyframes syncpulse { 50% { opacity: .35; } }
 @media (max-width: 1100px) { .sync-btn .sync-dot { right: 6px; } }
 @media (max-width: 900px) { .sync-btn .sub { display: none; } .sync-btn { min-width: 40px; padding: 2px 4px; } }
+
+/* skill upgrades in the shop */
+.sshop-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-bottom: 12px; }
+.sshop-skill { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: rgba(30,31,36,.95); border: 1px solid #111; border-radius: 4px; color: #d6d9de; cursor: pointer; font-size: 13px; text-align: left; }
+.sshop-skill.on { background: #2b3a2c; border-color: var(--green-hi); }
+.sshop-skill .ico { width: 22px; height: 22px; flex: none; }
+.sshop-skill .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sshop-skill .n { font-size: 11px; color: var(--muted); }
+.sshop-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #6fe07a; }
+.sshop-head { display: flex; gap: 12px; align-items: center; padding: 12px; margin-bottom: 10px; }
+.sshop-head .t { font-weight: 600; margin-bottom: 4px; }
+.sshop-head .s { font-size: 12px; margin-top: 4px; }
+.sshop-next { padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
+.sshop-bonus { font-size: 15px; color: #f2d27a; }
+.sshop-costs { display: flex; flex-wrap: wrap; gap: 14px; }
+.sshop-mat { display: flex; align-items: center; gap: 8px; }
+.sshop-mat .ico { width: 32px; height: 32px; }
+.sshop-list { padding: 6px 10px; }
+.sshop-row { display: grid; grid-template-columns: 28px 56px 1fr auto 80px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid #2a2b30; font-size: 13px; }
+.sshop-row:last-child { border-bottom: none; }
+.sshop-row .mt { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.sshop-row .mt .ico { width: 20px; height: 20px; }
+.sshop-row .gd { text-align: right; }
+.sshop-row .rk { text-align: center; color: var(--muted); }
+.sshop-row.owned { opacity: .55; }
+.sshop-row.owned .rk { color: var(--green-text); }
+.sshop-row.next { background: rgba(242,210,122,.07); }
+.chip.good { color: var(--green-text); } .chip.bad { color: #ff6b6b; }
+@media (max-width: 600px) {
+  .sshop-skills { display: flex; overflow-x: auto; gap: 6px; padding-bottom: 6px; scroll-snap-type: x proximity; }
+  .sshop-skill { flex: none; scroll-snap-align: start; }
+  .sshop-skill .nm { overflow: visible; }
+  .sshop-row { grid-template-columns: 24px 48px 1fr; }
+  .sshop-row .mt { grid-column: 2 / 3; } .sshop-row .gd { grid-column: 3 / 4; text-align: left; }
+}

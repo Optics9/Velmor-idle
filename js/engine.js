@@ -27,7 +27,7 @@
   function freshState() {
     const S = {
       v: 2, created: Date.now(), lastSave: Date.now(), gold: 0, bank: {}, bankOrder: [], skills: {}, mastery: {}, found: {},
-      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, relics: {},
+      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, skillShop: {}, relics: {},
       farm: {}, ach: {}, prayerPts: 0, hp: 100,
       combat: { style: { melee: 'accurate', ranged: 'accurate', magic: 'standard' }, spell: 'air_bolt', food: null, autoEat: 30, prayers: [], slayerTask: null, lastArea: null },
       stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, killsStyle: {}, maxKill: 0, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {}, crops: {}, cropsQty: 0, feat: {}, cfeat: {}, famCharges: 0, famUsed: {} },
@@ -128,6 +128,7 @@
     for (const id in S.upgrades) if (R.upgradeIndex[id]) addMods(t, R.upgradeIndex[id].mods);
     for (const bid in S.astro) { const b = G.astroBonus(bid); if (b) t[b.mod] = (t[b.mod] || 0) + b.per * S.astro[bid]; }
     for (const id in S.shop) { const sh = R.shop.find(x => x.id === id); if (sh) addMods(t, sh.mods, S.shop[id]); }
+    for (const s in S.skillShop) { const line = R.skillShop[s]; if (line) line.ranks.slice(0, S.skillShop[s]).forEach(r => addMods(t, r.mods)); }
     for (const s in S.relics) if (R.relics[s]) addMods(t, R.relics[s].mods);
     for (const s in R.skillBuffs) {
       const p = G.skillPts(s); R.skillBuffs[s].forEach(b => { if (p >= b.pts) addMods(t, b.mods); });
@@ -556,6 +557,22 @@
     if (sh.requires && !G.S.shop[sh.requires]) return { ok: false, msg: 'Buy the previous upgrade first' };
     const cost = G.shopCost(sh); if (!G.spendGold(cost)) return { ok: false, msg: 'Not enough gold' };
     G.S.shop[id] = n + 1; G.dirty(); G.emit('change'); return { ok: true };
+  };
+  // skill upgrades: one line of small ranks per skill, bought in order
+  G.skillShopRank = s => Math.min(G.S.skillShop[s] || 0, R.skillShop[s] ? R.skillShop[s].ranks.length : 0);
+  G.skillShopNext = s => { const line = R.skillShop[s]; return line ? line.ranks[G.skillShopRank(s)] || null : null; };
+  G.canSkillShop = function (s) {
+    const r = G.skillShopNext(s); if (!r) return { ok: false, msg: 'All upgrades bought' };
+    if (G.level(s) < r.level) return { ok: false, msg: `Requires ${R.skills[s].name} level ${r.level}` };
+    if (G.S.gold < r.gold) return { ok: false, msg: 'Not enough gold' };
+    for (const id in r.items) if (G.qty(id) < r.items[id]) return { ok: false, msg: `Not enough ${R.items[id].name}` };
+    return { ok: true };
+  };
+  G.buySkillShop = function (s) {
+    const c = G.canSkillShop(s); if (!c.ok) return c;
+    const r = G.skillShopNext(s);
+    G.spendGold(r.gold); for (const id in r.items) G.removeItem(id, r.items[id]);
+    G.S.skillShop[s] = G.skillShopRank(s) + 1; G.dirty(); G.emit('change'); return { ok: true };
   };
   G.buyItem = function (id, n, currency) {
     const entry = currency === 'slayer' ? R.slayerShop.find(e => e.item === id) : R.shopItems.find(e => e[0] === id);

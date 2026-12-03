@@ -239,6 +239,9 @@
     render() {
       const S = G.S;
       let h = `<h2 class="page-h">${glyph('shop', 30)} Shop <span class="goldtxt" style="font-size:16px">${fmt(S.gold)} gold</span></h2>`;
+      const tab = UI.state.shopTab || 'skills';
+      h += `<div class="tabs"><button class="${tab === 'skills' ? 'on' : ''}" data-act="shoptab" data-t="skills">Skill upgrades</button><button class="${tab === 'general' ? 'on' : ''}" data-act="shoptab" data-t="general">General and supplies</button></div>`;
+      if (tab === 'skills') return h + skillShopHtml();
       ['General', 'Skilling', 'Combat'].forEach(cat => {
         h += `<div class="section-h">${esc(cat)} upgrades</div><div class="grid shop-grid">`;
         R.shop.filter(x => x.cat === cat).forEach(sh => {
@@ -252,6 +255,40 @@
       return h;
     },
   };
+  // skill upgrades: pick a skill, see its next rank and the whole line
+  function skillShopHtml() {
+    const S = G.S, list = R.skillList.filter(s => R.skillShop[s.id]);
+    let cur = UI.state.shopSkill;
+    if (!R.skillShop[cur]) { const c = UI.currentSkill(); cur = R.skillShop[c] ? c : list[0].id; }
+    const total = R.SKILL_SHOP_RANKS;
+    let h = `<p class="muted center" style="margin:-4px 0 12px">Each skill has ${total} small upgrades. Every rank needs a higher level in that skill, more gold, and better materials made by other skills.</p>`;
+    h += `<div class="sshop-skills">${list.map(sk => { const n = G.skillShopRank(sk.id), can = G.canSkillShop(sk.id).ok;
+      return `<button class="sshop-skill ${sk.id === cur ? 'on' : ''}" data-act="shopskill" data-s="${sk.id}">${glyph(sk.id, 22)}<span class="nm">${esc(sk.name)}</span><span class="n ${n >= total ? 'good' : ''}">${n}/${total}</span>${can ? '<i class="sshop-dot" title="An upgrade is ready to buy"></i>' : ''}</button>`; }).join('')}</div>`;
+    const line = R.skillShop[cur], sk = R.skills[cur], n = G.skillShopRank(cur), next = line.ranks[n];
+    // what the bought ranks add up to
+    const sum = {}; line.ranks.slice(0, n).forEach(r => { for (const k in r.mods) sum[k] = Math.round(((sum[k] || 0) + r.mods[k]) * 100) / 100; });
+    const all = {}; line.ranks.forEach(r => { for (const k in r.mods) all[k] = Math.round(((all[k] || 0) + r.mods[k]) * 100) / 100; });
+    h += `<div class="panel sshop-head">${glyph(cur, 48)}<div style="flex:1;min-width:0"><div class="t">${esc(line.line)} <span class="muted">${n} / ${total}</span></div>
+      ${bar(pct(n, total), 'green')}
+      <div class="s">${n ? `Now: ${esc(modsText(sum))}` : 'No upgrades bought yet.'}</div><div class="s muted">All ${total}: ${esc(modsText(all))}</div></div></div>`;
+    if (next) {
+      const lvlOk = G.level(cur) >= next.level, goldOk = S.gold >= next.gold, c = G.canSkillShop(cur);
+      const mats = Object.entries(next.items).map(([id, q]) => { const have = G.qty(id), ok = have >= q;
+        return `<div class="sshop-mat">${ico(id, 32)}<div><div>${esc(iname(id))}</div><div class="${ok ? 'good' : 'bad'}" style="font-size:12px">${fmt(have)} / ${fmt(q)} <span class="muted">from ${esc(R.skills[R.items[id].skill] ? R.skills[R.items[id].skill].name : (R.skills[next.from] || {}).name || '')}</span></div></div></div>`; }).join('');
+      h += `<div class="panel sshop-next"><div class="row wrap" style="gap:6px"><b>Next: ${esc(next.name)}</b><span class="spacer"></span><span class="chip ${lvlOk ? 'good' : 'bad'}">${esc(sk.name)} level ${next.level}</span></div>
+        <div class="sshop-bonus">${esc(modsText(next.mods))}</div>
+        <div class="sshop-costs"><div class="sshop-mat">${glyph('gold', 32)}<div><div>Gold</div><div class="${goldOk ? 'good' : 'bad'}" style="font-size:12px">${fmt(S.gold)} / ${fmt(next.gold)}</div></div></div>${mats}</div>
+        <div class="row"><span class="muted" style="font-size:12px">${c.ok ? '' : esc(c.msg)}</span><span class="spacer"></span><button class="btn btn-gold" data-act="buy-sshop" data-s="${cur}" ${c.ok ? '' : 'disabled'}>Buy upgrade</button></div></div>`;
+    } else h += `<div class="panel sshop-next center good">Every ${esc(sk.name)} upgrade is bought.</div>`;
+    h += `<div class="panel sshop-list">${line.ranks.map((r, i) => { const st = i < n ? 'owned' : i === n ? 'next' : 'later';
+      return `<div class="sshop-row ${st}"><span class="rk">${i < n ? '&#10003;' : r.rank}</span><span class="lv">Lv ${r.level}</span><span class="bn">${esc(modsText(r.mods))}</span>
+        <span class="mt">${Object.entries(r.items).map(([id, q]) => `${ico(id, 20)}${fmt(q)}`).join(' ')}</span><span class="gd goldtxt">${fmt(r.gold)}</span></div>`; }).join('')}</div>`;
+    return h;
+  }
+  ACT.shoptab = el => { UI.state.shopTab = el.dataset.t; UI.refresh(); showPicked(); };
+  const showPicked = () => { const on = document.querySelector('.sshop-skill.on'); if (on && on.parentNode.scrollWidth > on.parentNode.clientWidth) on.parentNode.scrollLeft = on.offsetLeft - on.parentNode.offsetLeft - 8; };
+  ACT.shopskill = el => { UI.state.shopSkill = el.dataset.s; UI.refresh(); showPicked(); };
+  ACT['buy-sshop'] = el => { const r = G.buySkillShop(el.dataset.s); if (r.ok) UI.toast({ kind: 'info', text: 'Upgrade bought', sub: R.skillShop[el.dataset.s].ranks[G.skillShopRank(el.dataset.s) - 1].name }); else UI.toast({ kind: 'warn', text: r.msg }); UI.refresh(); return r; };
   ACT['buy-shop'] = el => { const r = G.buyShop(el.dataset.id); UI.refresh(); return r; };
   ACT['buy-item'] = el => { const r = G.buyItem(el.dataset.id, +el.dataset.n); UI.refresh(); return r; };
 

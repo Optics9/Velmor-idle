@@ -49,6 +49,8 @@ Systems:
   skills it watches. More stars unlock stronger bonuses.
 - Combat with melee, ranged (ammo) and magic (runes), a style triangle,
   prayers, food and auto eat, Slayer tasks and shop, dungeons and world bosses.
+- Skill upgrades in the shop: 20 small ranks per skill, each needing a higher level, more gold
+  and better materials from two other skills.
 - Collection log, achievements, completion tracking, statistics, a shop and
   an offline summary.
 
