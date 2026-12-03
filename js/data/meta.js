@@ -142,7 +142,7 @@
       const v = l.vals[ti];
       let desc = l.desc(v);
       if (/tier's level band/.test(desc)) desc = desc.replace("of the tier's level band", `of level ${BANDS[ti]}+`);
-      list.push({ id: `${s}_t${ti}_${k}`, skill: s, tier: ti, pts: t.pts, name: `${l.title} ${['I', 'II', 'III', 'IV', 'V', 'VI'][ti]}`, desc,
+      list.push({ id: `${s}_ch${ti}_${k}`, skill: s, tier: ti, pts: t.pts, name: `${l.title} ${['I', 'II', 'III', 'IV', 'V', 'VI'][ti]}`, desc,
         check: Object.assign({ type: l.type, skill: s, n: v, band: ti }, l.extra) });
     }));
     R.skillAch[s] = list;

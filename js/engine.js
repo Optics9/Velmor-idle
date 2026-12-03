@@ -749,6 +749,9 @@
     SLOTS.forEach(s => { if (S.equip[s] === undefined) S.equip[s] = null; });
     for (const k in f.combat) if (S.combat[k] === undefined) S.combat[k] = f.combat[k];
     for (const k in f.stats) if (S.stats[k] === undefined) S.stats[k] = f.stats[k];
+    // drop achievements that no longer exist (older skill mastery ids were reused with new meanings)
+    const known = new Set(R.achievements.map(a => a.id)); for (const s in R.skillAch) R.skillAch[s].forEach(a => known.add(a.id));
+    for (const id in S.ach) if (!known.has(id)) delete S.ach[id];
     if (!S.stats.maxKill) for (const id in S.stats.killsBy) if (R.monsters[id]) S.stats.maxKill = Math.max(S.stats.maxKill, R.monsters[id].level);
     // drop unknown ids so content changes never break a save
     S.bankOrder = S.bankOrder.filter(id => R.items[id] && S.bank[id] > 0);
