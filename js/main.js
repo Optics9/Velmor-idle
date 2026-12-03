@@ -13,6 +13,17 @@
     G.on('levelup', d => UI.toast({ kind: 'level', glyph: d.skill, text: `${R.skills[d.skill].name} level ${d.level}!`, sub: 'Level up' }));
     G.on('rare', d => UI.toast({ kind: 'rare', item: d.item, text: `Rare drop: ${R.items[d.item] ? R.items[d.item].name : d.item}`, sub: 'Added to your collection log' }));
     G.on('stop', () => UI.refresh());
+    // a level up can unlock actions, recipes, areas, upgrades and shop ranks on the open page: redraw it once
+    let lvlRedraw = false;
+    G.on('levelup', () => {
+      if (lvlRedraw) return; lvlRedraw = true;
+      requestAnimationFrame(() => {
+        lvlRedraw = false;
+        const f = document.activeElement;
+        if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && document.getElementById('page').contains(f)) { f.addEventListener('blur', () => UI.refresh(), { once: true }); return; }
+        UI.refresh();
+      });
+    });
     G.on('discover', () => { if (UI.page === 'astrology') UI.refresh(); });
     G.on('found', () => { if (UI.page === 'collection') UI.refresh(); });
     G.on('hit', h => {
