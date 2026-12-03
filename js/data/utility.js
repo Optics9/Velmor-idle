@@ -179,6 +179,37 @@
     [null, 'High Astronomer', 110, 'Starfall Observatory', '#f0e6ff', [450, 1400], [['velvet_purse', 1, 0.08], ['starfruit', 2, 0.05], ['celestial_shard', 1, 0.03], ['starlily', 1, 0.03], ['comet_shard', 1, 0.02], ['rough_starstone', 1, 0.01]],
       ['Astronomer\'s Comet Lens', 'lens', '#f0e6ff', '#8fb0ff', { 'double:astrology': 4, 'rare:astrology': 25 }]],
   ];
+  // Most common drops are materials other skills use, and their tier follows the target's level:
+  // low-level targets carry low-tier materials, harder ones carry higher-tier materials.
+  // Sellable stolen goods (purses, papers, seals) stay as uncommon finds. These replace the first lists above.
+  const MATS = {
+    'Village Scribe': [['linen_cloth', 2, 0.15], ['vial', 3, 0.1], ['cotton_cloth', 1, 0.08], ['sealed_letter', 1, 0.05], ['forged_papers', 1, 0.02], ['lens', 1, 0.01], ['spellbook_page', 1, 0.002]],
+    'Mire Smuggler': [['salt', 3, 0.12], ['sulfur', 2, 0.08], ['rope', 1, 0.06], ['forged_papers', 1, 0.04], ['silk_scarf', 1, 0.03], ['coin_pouch', 1, 0.04]],
+    'Harbour Master': [['thornpine_plank', 2, 0.12], ['steel_bar', 2, 0.1], ['rope', 3, 0.08], ['sealed_letter', 1, 0.05], ['coin_pouch', 1, 0.05], ['pirate_doubloon', 1, 0.02], ['navigators_chart', 1, 0.01], ['treasure_map', 1, 0.004]],
+    'Gem Merchant': [['rough_sapphire', 1, 0.08], ['rough_emerald', 1, 0.06], ['rough_topaz', 1, 0.05], ['cut_topaz', 1, 0.04], ['rough_ruby', 1, 0.02], ['coin_pouch', 1, 0.05]],
+    'Guild Banker': [['gold_bar', 1, 0.12], ['silver_bar', 2, 0.1], ['verdite_bar', 1, 0.06], ['coin_pouch', 2, 0.06], ['guild_key', 1, 0.02], ['pocket_watch', 1, 0.005], ['velvet_purse', 1, 0.005]],
+    'Tunnel Miner': [['iron_ore', 3, 0.12], ['coal', 3, 0.1], ['silver_ore', 2, 0.08], ['cobalt_ore', 1, 0.05], ['rough_topaz', 1, 0.02], ['small_geode', 1, 0.01]],
+    'Mine Foreman': [['verdite_ore', 2, 0.1], ['gold_ore', 2, 0.08], ['coal', 4, 0.08], ['silver_ore', 2, 0.05], ['coin_pouch', 1, 0.05], ['sealed_letter', 1, 0.03]],
+    'Forge Smelter': [['cobalt_bar', 2, 0.1], ['verdite_bar', 1, 0.08], ['coal', 4, 0.1], ['steel_bar', 2, 0.06], ['ember_shard', 1, 0.02]],
+    'Ember Prospector': [['dusk_ore', 2, 0.1], ['verdite_ore', 2, 0.08], ['sulfur', 2, 0.06], ['emberroot', 1, 0.04], ['rough_amethyst', 1, 0.03], ['large_geode', 1, 0.01]],
+    'Bandit Lookout': [['verdite_arrows', 10, 0.12], ['cobalt_arrows', 10, 0.1], ['feather', 8, 0.08], ['rope', 2, 0.06], ['coin_pouch', 1, 0.05], ['lockpick_set', 1, 0.03]],
+    'Bandit Fence': [['bear_leather', 1, 0.1], ['silk_cloth', 2, 0.08], ['cut_ruby', 1, 0.06], ['coin_pouch', 1, 0.05], ['silk_scarf', 1, 0.05], ['forged_papers', 1, 0.04], ['pocket_watch', 1, 0.01], ['signet_ring', 1, 0.008]],
+    'Bandit Lieutenant': [['duskiron_bar', 2, 0.1], ['duskiron_arrows', 10, 0.08], ['drake_leather', 1, 0.06], ['coin_pouch', 2, 0.06], ['forged_papers', 1, 0.04], ['lockpick_set', 1, 0.02], ['duskiron_dagger', 1, 0.01]],
+    'Bandit Queen': [['velmorite_bar', 1, 0.1], ['gold_bar', 1, 0.07], ['cut_amethyst', 1, 0.06], ['cut_diamond', 1, 0.04], ['velvet_purse', 1, 0.03], ['silk_scarf', 1, 0.03], ['jewelled_brooch', 1, 0.006]],
+    'Fjord Fur Trader': [['drake_hide', 2, 0.1], ['bear_leather', 2, 0.08], ['drake_leather', 1, 0.06], ['lynx_pelt', 1, 0.04], ['basilisk_hide', 1, 0.02], ['velvet_purse', 1, 0.01]],
+    'Rune Carver': [['blood_rune', 3, 0.1], ['soul_rune', 3, 0.08], ['death_rune', 4, 0.06], ['charged_essence', 5, 0.06], ['arcane_essence', 3, 0.04], ['spellbook_page', 1, 0.008]],
+    "Jarl's Steward": [['glacite_bar', 1, 0.1], ['emberite_bar', 1, 0.08], ['platinum_bar', 1, 0.05], ['frostyew_plank', 2, 0.06], ['whale_ivory', 1, 0.03], ['velvet_purse', 1, 0.03], ['signet_ring', 1, 0.01]],
+    'Velmor Noble': [['spellcloth_cloth', 2, 0.1], ['silk_cloth', 2, 0.08], ['cut_diamond', 1, 0.04], ['velvet_purse', 1, 0.03], ['signet_ring', 1, 0.02], ['exotic_silk', 1, 0.01]],
+    'Royal Guard': [['velmorite_bar', 2, 0.1], ['emberite_bar', 1, 0.08], ['drake_leather', 1, 0.06], ['coin_pouch', 2, 0.05], ['pocket_watch', 1, 0.02], ['velmorite_sword', 1, 0.005]],
+    'Master Jeweller': [['cut_moonstone', 1, 0.08], ['platinum_bar', 1, 0.06], ['cut_diamond', 1, 0.04], ['pearl', 1, 0.03], ['cut_onyx', 1, 0.02], ['jewelled_brooch', 1, 0.01], ['diamond_ring', 1, 0.005]],
+    'Grand Duke': [['aetherium_bar', 1, 0.1], ['platinum_bar', 2, 0.08], ['cut_sunstone', 1, 0.05], ['velvet_purse', 1, 0.05], ['exotic_silk', 1, 0.04], ['pocket_watch', 1, 0.02], ['ducal_seal', 1, 0.01]],
+    'Black Market Dealer': [['voidbloom', 2, 0.1], ['wyrmtongue', 2, 0.08], ['aetherium_ore', 2, 0.06], ['forged_papers', 2, 0.06], ['kraken_ink', 1, 0.04], ['exotic_silk', 1, 0.03], ['ducal_seal', 1, 0.008]],
+    'Guild Assassin': [['void_rune', 4, 0.1], ['voidbloom', 1, 0.08], ['shadow_hide', 1, 0.06], ['nightberry', 2, 0.05], ['lockpick_set', 1, 0.04], ['shadow_fang', 1, 0.02]],
+    'Smuggler King': [['voidsteel_bar', 1, 0.1], ['void_ore', 2, 0.08], ['aether_cedar_log', 2, 0.06], ['pirate_doubloon', 2, 0.05], ['velvet_purse', 1, 0.05], ['storm_pearl', 1, 0.02], ['comet_shard', 1, 0.01], ['pirate_cache', 1, 0.01], ['leviathan_hoard', 1, 0.001]],
+    'Shadow Broker': [['celestine_bar', 1, 0.1], ['celestine_ore', 1, 0.08], ['starmetal_bar', 1, 0.06], ['crownleaf', 1, 0.05], ['velvet_purse', 1, 0.05], ['forged_papers', 1, 0.04], ['guild_key', 1, 0.03], ['ducal_seal', 1, 0.02], ['jewelled_brooch', 1, 0.01]],
+    'Celestial Archivist': [['celestial_rune', 3, 0.1], ['golden_stardust', 2, 0.08], ['star_essence', 1, 0.04], ['starlit_sand', 1, 0.03], ['sealed_letter', 1, 0.03], ['celestial_shard', 1, 0.005]],
+    'High Astronomer': [['celestial_rune', 4, 0.1], ['starfruit', 2, 0.08], ['celestial_shard', 1, 0.06], ['starlily', 1, 0.05], ['velvet_purse', 1, 0.03], ['comet_shard', 1, 0.02], ['rough_starstone', 1, 0.01]],
+  };
   R.thievingUniques = [];
   NPCS.forEach(([oldId, name, lvl, cat, c, gold, drops, uniq]) => {
     const rare = [];
@@ -191,7 +222,7 @@
       rare.push({ item: iid, chance: 1 / Math.round(4000 + lvl * 250) });
     }
     R.action('thieving', { id: oldId || slug(name), name, cat, level: lvl, time: 3, success: 0.6, stun: 3000, gold,
-      table: null, outputs: [], loot: drops.filter(d => d[1] > 0).map(d => ({ item: d[0], qty: d[1], chance: d[2] })), art: { type: 'npc', color: c },
+      table: null, outputs: [], loot: (MATS[name] || drops).filter(d => d[1] > 0).map(d => ({ item: d[0], qty: d[1], chance: d[2] })), art: { type: 'npc', color: c },
       xp: Math.round(6 + lvl * 1.25), rare });
   });
   I('Bandit\'s Lucky Coin', 'coin2', '#f2c443', '#2a2a2a', 0, { cat: 'Rare', rare: true, equip: { slot: 'passive', mods: { 'success:thieving': 4, 'gold:thieving': 10 } }, desc: 'Passive: +4% Thieving success, +10% Thieving gold.' });

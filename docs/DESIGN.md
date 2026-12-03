@@ -125,3 +125,4 @@ Each rank gives one small bonus from a four-step cycle, so a full line adds roug
 - Every non-combat skill (including Farming) has a loadout of 3 slots (`S.loadouts[skill]`). Any item whose bonuses name that skill can be equipped there (tools and ammo excluded). Only the item's skill-specific bonuses apply from a loadout, never `:all` or combat-wide stats, and each copy can only be in one place.
 
 - Necromancy has been removed from the game, along with its items (bone dust, soul fragments, thrall sigils and so on) and every reference to it.
+- Thieving common drops are materials for other skills, tiered by target level (logs, ores, bars, hides, runes and so on). Low-level targets give low-level materials and harder targets give higher-level ones. Sellable stolen goods are uncommon finds, and each target keeps a single unique.
