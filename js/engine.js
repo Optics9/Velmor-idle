@@ -53,6 +53,7 @@
 
   // ------------------------------------------------------------- levels and XP
   G.level = s => levelFrom(XP, G.S.skills[s].xp, MAX_LEVEL);
+  G.levelFromXp = xp => levelFrom(XP, xp, MAX_LEVEL);
   G.xpFor = l => XP[l];
   G.totalLevel = () => R.skillList.reduce((a, s) => a + G.level(s.id), 0);
   G.addXp = function (skill, amt) {
@@ -741,6 +742,8 @@
   G.importSave = function (str) {
     try { const S = JSON.parse(decodeURIComponent(escape(atob(str.trim())))); if (!S || S.v !== 2) return false; G.S = migrate(S); G.dirty(); G.save(); return true; } catch (e) { return false; }
   };
+  // replace the running game with another save (used by the online save)
+  G.adoptState = function (S) { G.S = migrate(S); G.dirty(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); } catch (e) { /* ignore */ } };
   G.reset = function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } G.S = freshState(); G.dirty(); G.save(); };
   function migrate(S) {
     const f = freshState();

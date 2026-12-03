@@ -610,3 +610,12 @@ table.plain td.r, table.plain th.r { text-align: right; }
   .btn-sm { padding: 6px 10px; }
 }
 .sm-card .bar { margin: 4px 0 2px; }
+
+/* online save */
+.cloud-status { padding: 8px 10px; border-radius: 4px; background: #1c1d22; border-left: 3px solid #6a6e78; }
+.cloud-status.cloud-ok { border-color: #6fe07a; }
+.cloud-status.cloud-sync { border-color: #58c4ff; }
+.cloud-status.cloud-warn, .cloud-status.cloud-conflict { border-color: #ff9a3a; }
+.cloud-status.cloud-error { border-color: #ff6b6b; }
+.cloud-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+.cloud-choice .panel { padding: 10px; text-align: center; }

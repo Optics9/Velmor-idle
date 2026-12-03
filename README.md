@@ -10,6 +10,10 @@ Open `index.html` in a browser. There is no build step and no dependencies.
 Progress saves to the browser every 10 seconds, and time away (up to 24 hours,
 more with Shop upgrades) is simulated when you return.
 
+When the game is opened as a claude.ai artifact while signed in, progress is
+also saved online to the player's private space in the artifact's database
+(`js/cloud.js`), so it can be continued on another device. See Settings.
+
 ## What is in it
 
 | Content | Count |

@@ -95,3 +95,12 @@ Higher tiers of production need inputs from more skills (for example top-tier ro
 
 - Inventory changes go through `addItem` and `removeItem`; `removeItem` refuses to go negative, and inputs are checked before anything is consumed.
 - All content is registered through the data registry; on boot a validator checks every referenced item, skill and monster id exists.
+
+## Online save
+
+`js/cloud.js` uses the artifact `db` and `user` capabilities (declare `{db: {}, user: {}}` when publishing). Each player's save is one document, `data/users/<id>/saves/main`, private to that player by the platform's default rules. The body is the gzip+base64 state (`z`, or plain `json` if the browser lacks CompressionStream) plus `savedAt`, `device` and `totalLevel`.
+
+- The browser save stays the working copy; the game runs the same without the capability.
+- Uploads happen every 30 s when the save changed, when the tab is hidden, and from Settings.
+- On load: if the online save changed since this device last synced (another device wrote it) and this device has had under a minute of play since that sync (play time measured before the offline catch-up), the online save is loaded and offline progress runs from its own timestamp. If both have progress, the player picks one.
+- While open, a snapshot listener spots uploads from another device, pauses uploads and asks the player which save to keep.

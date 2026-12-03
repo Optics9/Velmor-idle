@@ -24,6 +24,7 @@
 
     const start = R.skills[G.S.settings.page] || UI.pages[G.S.settings.page] ? G.S.settings.page : 'woodcutting';
     UI.page = start;
+    if (window.Cloud) Cloud.bootPlayed = G.S.stats.timePlayed;
     const sum = loaded ? G.offlineProgress() : null;
     UI.render();
     if (sum && (sum.actions || sum.kills || Object.keys(sum.items).length || sum.stopped)) UI.offlineModal(sum);
@@ -51,6 +52,7 @@
     // background tabs pause animation frames; a timer keeps the game ticking
     setInterval(() => { if (document.hidden) { const now = performance.now(); const dt = now - last; last = now; G.tick(dt); } }, 1000);
     addEventListener('beforeunload', () => G.save());
+    if (window.Cloud) Cloud.start();
     document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); });
   }
 
