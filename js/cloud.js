@@ -3,7 +3,7 @@
  * picked up on another device. The browser save stays the working copy and the fallback: the game
  * plays the same with no connection, outside claude.ai, or signed out.
  *
- * Sync rules (one document per player: data/users/<id>/saves/main):
+ * Sync rules (one document per player: data/users/<id>/velmor_save):
  * - every upload records when it was written and by which device;
  * - on load, if the online save changed since this device last synced and this device has no
  *   newer progress of its own, the online save is loaded (with offline progress for the time since);
@@ -106,7 +106,7 @@
     let uid = null;
     try { uid = await user.id(); } catch (e) { uid = null; }
     if (!uid) { setStatus('off', 'Sign in to claude.ai to save your progress online.'); return; }
-    ref = db.doc(`data/users/${uid}/saves/main`);
+    try { ref = db.doc(`data/users/${uid}/velmor_save`); } catch (e) { setStatus('error', 'Online save could not start.'); return; }
     setStatus('sync', 'Checking your online save...');
     let snap;
     try { snap = await ref.get(); } catch (e) { setStatus('warn', 'Could not reach online save. Progress is saved in this browser.'); snap = null; }

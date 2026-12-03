@@ -98,7 +98,7 @@ Higher tiers of production need inputs from more skills (for example top-tier ro
 
 ## Online save
 
-`js/cloud.js` uses the artifact `db` and `user` capabilities (declare `{db: {}, user: {}}` when publishing). Each player's save is one document, `data/users/<id>/saves/main`, private to that player by the platform's default rules. The body is the gzip+base64 state (`z`, or plain `json` if the browser lacks CompressionStream) plus `savedAt`, `device` and `totalLevel`.
+`js/cloud.js` uses the artifact `db` and `user` capabilities (declare `{db: {}, user: {}}` when publishing). Each player's save is one document, `data/users/<id>/velmor_save`, private to that player by the platform's default rules. The body is the gzip+base64 state (`z`, or plain `json` if the browser lacks CompressionStream) plus `savedAt`, `device` and `totalLevel`.
 
 - The browser save stays the working copy; the game runs the same without the capability.
 - Uploads happen every 30 s when the save changed, when the tab is hidden, and from Settings.
