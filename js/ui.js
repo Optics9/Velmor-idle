@@ -330,6 +330,7 @@
   ACT['go-current'] = () => { const A = G.S.active; UI.go(A ? (A.type === 'combat' ? 'combat' : A.skill) : UI.currentSkill()); };
   ACT.menu = () => $('#app').classList.toggle('side-open');
   ACT['modal-close'] = () => UI.closeModal();
+  ACT['astro-jump'] = () => { const e = document.getElementById('astro-bonuses'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   ACT['modal-close-back'] = () => UI.closeModal();
   ACT.toggle = el => { const r = G.toggle(el.dataset.skill, el.dataset.id); UI.refresh(); return r; };
   ACT.stop = () => { G.stop(); UI.refresh(); };
@@ -354,7 +355,7 @@
       });
     }
     return `<div class="panel skill-head">
-      <div class="sh-title">${glyph(s.id, 40)}<div><div class="t">${esc(s.name)}</div><div class="d">${esc(s.desc || '')}</div></div></div>
+      <div class="sh-title">${glyph(s.id, 40)}<div><div class="t">${esc(s.name)}${s.id === 'astrology' ? ` <span class="chip insight-chip" data-act="astro-jump" data-tip="Insight is earned by studying constellations and spent on the bonuses further down this page.">${glyph('astrology', 14)}<b data-insight></b> insight</span>` : ''}</div><div class="d">${esc(s.desc || '')}</div></div></div>
       <div class="sh-bars">
         <div class="lbls"><span data-sklbl="${s.id}"></span></div>${bar(0, '', `title="Skill XP"`).replace('<i ', `<i data-skxp="${s.id}" `)}
         ${hasM ? `<div class="lbls sh-mastery" data-act="mastery-modal-s" data-skill="${s.id}"><span>Skill Mastery</span><span data-sptstxt="${s.id}"></span></div><div class="bar gold" data-act="mastery-modal-s" data-skill="${s.id}" style="cursor:pointer"><i data-spts="${s.id}"></i></div>` : ''}
@@ -561,7 +562,7 @@
   // ------------------------------------------------------------- astrology
   UI.astrologyBody = function () {
     const S = G.S;
-    let h = `<div class="section-h">${glyph('astrology', 20)}Constellation bonuses <span class="muted" style="font-size:12px;font-weight:400">Insight <b class="astro-insight" data-insight></b> · discover stars to unlock stronger bonuses</span></div><div class="grid astro-grid">`;
+    let h = `<div class="section-h" id="astro-bonuses">${glyph('astrology', 20)}Constellation bonuses <span class="muted" style="font-size:12px;font-weight:400">Insight <b class="astro-insight" data-insight></b> · discover stars to unlock stronger bonuses</span></div><div class="grid astro-grid">`;
     let lockedShown = 0;
     R.astrology.forEach(c => {
       const locked = G.level('astrology') < c.level;

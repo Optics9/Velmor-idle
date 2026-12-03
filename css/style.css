@@ -665,3 +665,7 @@ table.plain td.r, table.plain th.r { text-align: right; }
   .sshop-row { grid-template-columns: 24px 48px 1fr; }
   .sshop-row .mt { grid-column: 2 / 3; } .sshop-row .gd { grid-column: 3 / 4; text-align: left; }
 }
+
+.insight-chip { font-size: 13px; font-weight: 400; vertical-align: middle; margin-left: 6px; cursor: pointer; border-color: #6a5ab8; }
+.insight-chip b { color: #c9b8ff; }
+.skill-head .sh-title .insight-chip .ico { width: 16px; height: 16px; }
