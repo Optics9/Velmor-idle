@@ -9,10 +9,14 @@
  *   newer progress of its own, the online save is loaded (with offline progress for the time since);
  * - if both changed, the player chooses which to keep;
  * - while playing, uploads happen every 30 seconds when something changed, and when the tab is hidden;
- * - if another device uploads while this one is open, uploads pause and the player chooses. */
+ * - if another device uploads while this one is open, uploads pause and the player chooses;
+ * - an online save with no play in it never replaces a device that has progress;
+ * - before any save is replaced (load, keep this device, import, reset), the save being replaced is
+ *   kept as a one-step backup in this browser, and Settings can restore it. */
 (function () {
   'use strict';
   const META_KEY = 'velmor_cloud_meta_v1';
+  const BACKUP_KEY = 'velmor_save_backup_v1';
   const PUSH_EVERY = 30000;
   const C = window.Cloud = { status: 'off', detail: 'Online save is available when the game is opened on claude.ai while signed in.', lastPush: 0, busy: false, paused: false };
 
@@ -26,6 +30,15 @@
   const totalLevel = S => Object.values(S.skills || {}).reduce((t, s) => t + G.levelFromXp(s.xp || 0), 0);
   const played = S => (S.stats && (S.stats.actions > 0 || S.stats.kills > 0));
   const markSynced = savedAt => { meta.syncedAt = savedAt; meta.syncedPlayed = G.S.stats.timePlayed; writeMeta(meta); };
+
+  // ---- one-step backup of the save that was last replaced, so a load or overwrite can be undone
+  const readBackup = () => { try { return JSON.parse(localStorage.getItem(BACKUP_KEY)); } catch (e) { return null; } };
+  function backup(S, what) {
+    if (!S || !played(S)) return; // nothing worth keeping
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), what, level: totalLevel(S), state: JSON.stringify(S) })); } catch (e) { /* ignore */ }
+  }
+  C.backup = what => backup(G.S, what);
+  C.backupInfo = () => { const b = readBackup(); return b && b.state ? { what: b.what, level: b.level, ago: fmtAgo(b.at) } : null; };
 
   // ---- packing: gzip + base64 when the browser supports it (saves are ~10x smaller), plain JSON otherwise
   async function pack(S) {
@@ -75,6 +88,7 @@
   async function adopt(d) {
     const S = await unpack(d);
     if (!S || S.v !== 2) throw new Error('bad save');
+    backup(G.S, 'this device before the online save was loaded');
     G.adoptState(S);
     C.lastPush = Date.now(); C.paused = false;
     const sum = G.offlineProgress();
@@ -93,7 +107,7 @@
     UI.modal(`<h2>Which save do you want?</h2><p class="center">${esc(why)}</p>
       <div class="cloud-choice"><div class="panel"><b>This device</b><div class="muted">Total level ${totalLevel(G.S)}</div><div class="muted">Last played ${fmtAgo(G.S.lastSave)}</div></div>
       <div class="panel"><b>Online save</b><div class="muted">Total level ${d.totalLevel || '?'}</div><div class="muted">Saved ${fmtAgo(d.savedAt)}</div></div></div>
-      <p class="muted center" style="font-size:12px">The save you do not pick is replaced. You can export this device's save first from Settings.</p>
+      <p class="muted center" style="font-size:12px">The save you do not pick is replaced, but this browser keeps it as a backup that you can restore from Settings.</p>
       <div class="foot"><button class="btn btn-green" data-act="cloud-keep-online">Load online save</button><button class="btn btn-blue" data-act="cloud-keep-local">Keep this device</button></div>`);
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -115,7 +129,10 @@
       const changedOnline = d.savedAt !== meta.syncedAt && d.device !== meta.device;
       const bootPlayed = C.bootPlayed != null ? C.bootPlayed : G.S.stats.timePlayed;
       const localProgress = played(G.S) && (meta.syncedPlayed == null || bootPlayed - meta.syncedPlayed > 60000);
-      if (changedOnline && !played(G.S)) await adopt(d).catch(() => setStatus('error', 'The online save could not be read.'));
+      let onlinePlayed = true;
+      if (changedOnline) { try { onlinePlayed = played(await unpack(d)); } catch (e) { onlinePlayed = true; } }
+      if (changedOnline && !onlinePlayed && played(G.S)) await push(true);
+      else if (changedOnline && !played(G.S)) await adopt(d).catch(() => setStatus('error', 'The online save could not be read.'));
       else if (changedOnline && !meta.syncedAt && localProgress) askConflict(d, 'This is the first time this device has synced, and both it and your online save have progress.');
       else if (changedOnline && localProgress) askConflict(d, 'You played on another device and on this one since they last synced.');
       else if (changedOnline) await adopt(d).catch(() => setStatus('error', 'The online save could not be read.'));
@@ -140,7 +157,24 @@
     ref.get().then(s => { if (!s.exists) { UI.toast({ kind: 'warn', text: 'There is no online save yet' }); return; } askConflict(s.data(), 'Load your online save on this device?'); });
   };
   ACT['cloud-keep-online'] = () => { const d = pending; pending = null; UI.closeModal(); if (d) adopt(d).catch(() => setStatus('error', 'The online save could not be read.')); };
-  ACT['cloud-keep-local'] = () => { pending = null; UI.closeModal(); C.paused = false; push(true); };
+  ACT['cloud-keep-local'] = async () => {
+    const d = pending; pending = null; UI.closeModal(); C.paused = false;
+    if (d) { try { backup(await unpack(d), 'the online save before this device replaced it'); } catch (e) { /* ignore */ } }
+    push(true);
+  };
+  ACT['save-undo'] = () => {
+    const b = C.backupInfo(); if (!b) { UI.toast({ kind: 'warn', text: 'There is no earlier save to restore' }); return; }
+    UI.modal(`<h2>Restore the earlier save?</h2><p class="center">This brings back ${esc(b.what)} (total level ${b.level}, kept ${esc(b.ago)}). The save you have now becomes the backup, so you can swap back.</p>
+      <div class="foot"><button class="btn btn-green" data-act="do-save-undo">Restore</button><button class="btn" data-act="modal-close">Cancel</button></div>`);
+  };
+  ACT['do-save-undo'] = () => {
+    const b = readBackup(); UI.closeModal(); if (!b || !b.state) return;
+    let S; try { S = JSON.parse(b.state); } catch (e) { UI.toast({ kind: 'warn', text: 'The backup could not be read' }); return; }
+    backup(G.S, 'the save you had before restoring');
+    G.adoptState(S); C.paused = false; pending = null; UI.render();
+    if (ref) push(true);
+    UI.toast({ kind: 'info', text: 'Earlier save restored', sub: ref ? 'It is now your online save too' : '' });
+  };
 
   C.start = start;
   C.push = push;

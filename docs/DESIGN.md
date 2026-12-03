@@ -104,3 +104,5 @@ Higher tiers of production need inputs from more skills (for example top-tier ro
 - Uploads happen every 30 s when the save changed, when the tab is hidden, and from Settings.
 - On load: if the online save changed since this device last synced (another device wrote it) and this device has had under a minute of play since that sync (play time measured before the offline catch-up), the online save is loaded and offline progress runs from its own timestamp. If both have progress, the player picks one.
 - While open, a snapshot listener spots uploads from another device, pauses uploads and asks the player which save to keep.
+- An online save with no play in it (no actions or kills) never replaces a device that has progress; the device's save is uploaded instead.
+- Before any save is replaced (loading the online save, keeping this device over the online save, import, reset), the replaced save is kept in this browser under `velmor_save_backup_v1`. Settings shows "Restore earlier save", which swaps it back (the current save becomes the backup) and uploads it.

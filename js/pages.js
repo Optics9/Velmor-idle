@@ -362,6 +362,7 @@
         <p class="cloud-status cloud-${window.Cloud ? Cloud.status : 'off'}">${esc(window.Cloud ? Cloud.detail : 'Online save is not available.')}</p>
         <p class="muted" style="font-size:12px">When you play on claude.ai while signed in, your progress is saved online to your account every 30 seconds and when you leave, so you can carry on from another device. It is private to you. This browser keeps its own copy too, so the game still works offline.</p>
         <div class="row wrap"><button class="btn btn-green" data-act="cloud-sync">Save online now</button><button class="btn" data-act="cloud-load">Load online save</button></div>
+        ${(() => { const b = window.Cloud && Cloud.backupInfo && Cloud.backupInfo(); return b ? `<p class="muted" style="font-size:12px;margin-top:8px">Earlier save kept: ${esc(b.what)}, total level ${b.level}, ${esc(b.ago)}.</p><div class="row wrap"><button class="btn btn-blue" data-act="save-undo">Restore earlier save</button></div>` : ''; })()}
         <h3 style="margin-top:16px">This browser</h3>
         <div class="row wrap" style="margin-top:10px"><button class="btn btn-blue" data-act="save-now">Save now</button><button class="btn" data-act="export">Export save</button><button class="btn" data-act="import">Import save</button><button class="btn btn-red" data-act="reset">Reset game</button></div></div>`;
     },
@@ -370,9 +371,9 @@
   ACT['save-now'] = () => { G.save(); UI.toast({ kind: 'info', text: 'Game saved' }); };
   ACT.export = () => UI.modal(`<h2>Export save</h2><textarea readonly>${esc(G.exportSave())}</textarea><div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`);
   ACT.import = () => UI.modal(`<h2>Import save</h2><textarea id="import-box" placeholder="Paste a save here"></textarea><div class="foot"><button class="btn btn-green" data-act="do-import">Import</button><button class="btn" data-act="modal-close">Cancel</button></div>`);
-  ACT['do-import'] = () => { const ok = G.importSave($('#import-box').value); UI.closeModal(); UI.toast({ kind: ok ? 'info' : 'warn', text: ok ? 'Save imported' : 'That save could not be read' }); UI.go(UI.page); };
-  ACT.reset = () => UI.modal(`<h2>Reset the game?</h2><p class="center">This deletes all progress in this browser and, if you use online save, replaces your online save with the new game. It cannot be undone.</p><div class="foot"><button class="btn btn-red" data-act="do-reset">Reset</button><button class="btn" data-act="modal-close">Cancel</button></div>`);
-  ACT['do-reset'] = () => { G.reset(); UI.closeModal(); UI.go('woodcutting'); };
+  ACT['do-import'] = () => { if (window.Cloud && Cloud.backup) Cloud.backup('this device before the import'); const ok = G.importSave($('#import-box').value); UI.closeModal(); UI.toast({ kind: ok ? 'info' : 'warn', text: ok ? 'Save imported' : 'That save could not be read' }); UI.go(UI.page); };
+  ACT.reset = () => UI.modal(`<h2>Reset the game?</h2><p class="center">This deletes all progress in this browser and, if you use online save, replaces your online save with the new game. You can restore it once from Settings in this browser.</p><div class="foot"><button class="btn btn-red" data-act="do-reset">Reset</button><button class="btn" data-act="modal-close">Cancel</button></div>`);
+  ACT['do-reset'] = () => { if (window.Cloud && Cloud.backup) Cloud.backup('this device before the reset'); G.reset(); UI.closeModal(); UI.go('woodcutting'); };
 
   // ============================================================= OFFLINE SUMMARY
   UI.offlineModal = function (s) {
