@@ -13,6 +13,17 @@
     G.on('levelup', d => UI.toast({ kind: 'level', glyph: d.skill, text: `${R.skills[d.skill].name} level ${d.level}!`, sub: 'Level up' }));
     G.on('rare', d => UI.toast({ kind: 'rare', item: d.item, text: `Rare drop: ${R.items[d.item] ? R.items[d.item].name : d.item}`, sub: 'Added to your collection log' }));
     G.on('stop', () => UI.refresh());
+    // a level up can unlock actions, recipes, areas, upgrades and shop ranks on the open page: redraw it once
+    let lvlRedraw = false;
+    G.on('levelup', () => {
+      if (lvlRedraw) return; lvlRedraw = true;
+      requestAnimationFrame(() => {
+        lvlRedraw = false;
+        const f = document.activeElement;
+        if (f && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName) && document.getElementById('page').contains(f)) { f.addEventListener('blur', () => UI.refresh(), { once: true }); return; }
+        UI.refresh();
+      });
+    });
     G.on('discover', () => { if (UI.page === 'astrology') UI.refresh(); });
     G.on('found', () => { if (UI.page === 'collection') UI.refresh(); });
     G.on('hit', h => {
@@ -24,6 +35,7 @@
 
     const start = R.skills[G.S.settings.page] || UI.pages[G.S.settings.page] ? G.S.settings.page : 'woodcutting';
     UI.page = start;
+    if (window.Cloud) Cloud.bootPlayed = G.S.stats.timePlayed;
     const sum = loaded ? G.offlineProgress() : null;
     UI.render();
     if (sum && (sum.actions || sum.kills || Object.keys(sum.items).length || sum.stopped)) UI.offlineModal(sum);
@@ -51,6 +63,7 @@
     // background tabs pause animation frames; a timer keeps the game ticking
     setInterval(() => { if (document.hidden) { const now = performance.now(); const dt = now - last; last = now; G.tick(dt); } }, 1000);
     addEventListener('beforeunload', () => G.save());
+    if (window.Cloud) { Cloud.paint(); Cloud.start(); }
     document.addEventListener('visibilitychange', () => { if (document.hidden) G.save(); });
   }
 

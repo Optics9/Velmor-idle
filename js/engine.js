@@ -27,7 +27,7 @@
   function freshState() {
     const S = {
       v: 2, created: Date.now(), lastSave: Date.now(), gold: 0, bank: {}, bankOrder: [], skills: {}, mastery: {}, found: {},
-      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, relics: {},
+      active: null, equip: {}, tools: {}, potions: {}, companions: [null, null], upgrades: {}, astro: {}, stars: {}, insight: 0, shop: {}, skillShop: {}, loadouts: {}, relics: {},
       farm: {}, ach: {}, prayerPts: 0, hp: 100,
       combat: { style: { melee: 'accurate', ranged: 'accurate', magic: 'standard' }, spell: 'air_bolt', food: null, autoEat: 30, prayers: [], slayerTask: null, lastArea: null },
       stats: { actions: 0, goldEarned: 0, kills: 0, killsBy: {}, killsStyle: {}, maxKill: 0, dungeons: {}, slayerTasks: 0, deaths: 0, gained: {}, timePlayed: 0, perSkill: {}, crops: {}, cropsQty: 0, feat: {}, cfeat: {}, famCharges: 0, famUsed: {} },
@@ -53,6 +53,7 @@
 
   // ------------------------------------------------------------- levels and XP
   G.level = s => levelFrom(XP, G.S.skills[s].xp, MAX_LEVEL);
+  G.levelFromXp = xp => levelFrom(XP, xp, MAX_LEVEL);
   G.xpFor = l => XP[l];
   G.totalLevel = () => R.skillList.reduce((a, s) => a + G.level(s.id), 0);
   G.addXp = function (skill, amt) {
@@ -127,6 +128,8 @@
     for (const id in S.upgrades) if (R.upgradeIndex[id]) addMods(t, R.upgradeIndex[id].mods);
     for (const bid in S.astro) { const b = G.astroBonus(bid); if (b) t[b.mod] = (t[b.mod] || 0) + b.per * S.astro[bid]; }
     for (const id in S.shop) { const sh = R.shop.find(x => x.id === id); if (sh) addMods(t, sh.mods, S.shop[id]); }
+    for (const s in S.loadouts) (S.loadouts[s] || []).forEach(id => { const it = id && R.items[id]; if (it && it.equip) for (const k in it.equip.mods) if (G.loadoutKey(k)) t[k] = (t[k] || 0) + it.equip.mods[k]; });
+    for (const s in S.skillShop) { const line = R.skillShop[s]; if (line) line.ranks.slice(0, S.skillShop[s]).forEach(r => addMods(t, r.mods)); }
     for (const s in S.relics) if (R.relics[s]) addMods(t, R.relics[s].mods);
     for (const s in R.skillBuffs) {
       const p = G.skillPts(s); R.skillBuffs[s].forEach(b => { if (p >= b.pts) addMods(t, b.mods); });
@@ -164,8 +167,7 @@
       if (rnd() * 100 < G.mod('familiarSave')) return;
       c.qty--; S.stats.famCharges = (S.stats.famCharges || 0) + 1; (S.stats.famUsed = S.stats.famUsed || {})[c.id] = 1;
       const fb = S.stats.famBySkill = S.stats.famBySkill || {}; fb[ctx] = (fb[ctx] || 0) + 1;
-      const src = R.actionIndex.summoning[c.id] ? 'summoning' : R.actionIndex.necromancy[c.id] ? 'necromancy' : null;
-      if (src) G.addXp(src, Math.round(3 + R.actionIndex[src][c.id].level * 0.2));
+      if (R.actionIndex.summoning[c.id]) G.addXp('summoning', Math.round(3 + R.actionIndex.summoning[c.id].level * 0.2));
       if (c.qty <= 0) { S.companions[i] = null; G.emit('toast', { kind: 'warn', text: `${it.name} has no charges left` }); }
     });
   };
@@ -253,6 +255,7 @@
     const table = ok.map((g, i) => ({ item: g.rough, weight: Math.pow(0.62, i) * 100 }));
     return weighted(table).item;
   }
+  G.lootShare = (a, l) => a.pick ? l.chance / (a.loot.reduce((t, x) => t + x.chance, 0) || 1) : l.chance;
   G.weighted = weighted; G.randomGem = randomGem;
 
   // ------------------------------------------------------------- equipment
@@ -291,6 +294,31 @@
     const S = G.S, id = S.equip[slot]; if (!id) return true;
     if (slot !== 'ammo' && !addItem(id, 1, { quiet: true })) return false;
     S.equip[slot] = null; G.dirty(); G.emit('change'); return true;
+  };
+  // ------------------------------------------------------------- skilling loadouts
+  // Every non-combat skill has its own loadout of a few slots for items that boost that skill.
+  // Only an item's skill-specific bonuses count there (for example 'speed:mining', never ':all').
+  G.LOADOUT_SLOTS = 3;
+  G.loadoutKey = k => { const p = k.split(':'); return p.length === 2 && p[1] !== 'all' && !!R.skills[p[1]]; };
+  G.hasLoadout = s => !!R.skills[s] && R.skills[s].group !== 'Combat';
+  G.loadoutFits = function (s, id) {
+    const it = R.items[id]; if (!it || !it.equip || it.equip.slot === 'tool' || it.equip.slot === 'ammo') return false;
+    return Object.keys(it.equip.mods || {}).some(k => G.loadoutKey(k) && k.split(':')[1] === s);
+  };
+  G.loadout = s => { const L = G.S.loadouts[s] || []; return Array.from({ length: G.LOADOUT_SLOTS }, (_, i) => L[i] || null); };
+  G.loadoutEquip = function (s, id) {
+    if (!G.hasLoadout(s)) return { ok: false, msg: 'This skill has no loadout' };
+    if (!G.loadoutFits(s, id)) return { ok: false, msg: 'That item does not boost this skill' };
+    if (G.qty(id) < 1) return { ok: false, msg: 'Not in bank' };
+    const r = G.meetsReq(R.items[id]); if (!r.ok) return { ok: false, msg: `Requires ${R.skills[r.skill].name} ${r.level}` };
+    const L = G.loadout(s); if (L.includes(id)) return { ok: false, msg: 'Already in this loadout' };
+    const i = L.indexOf(null); if (i < 0) return { ok: false, msg: 'Loadout is full. Remove an item first' };
+    G.removeItem(id, 1); L[i] = id; G.S.loadouts[s] = L; G.dirty(); G.emit('change'); return { ok: true };
+  };
+  G.loadoutRemove = function (s, i) {
+    const L = G.loadout(s), id = L[i]; if (!id) return { ok: true };
+    if (!addItem(id, 1, { quiet: true })) return { ok: false, msg: 'Bank is full' };
+    L[i] = null; G.S.loadouts[s] = L; G.dirty(); G.emit('change'); return { ok: true };
   };
   G.unequipTool = function (sk) {
     const id = G.S.tools[sk]; if (!id) return true;
@@ -396,11 +424,21 @@
       (a.outputs || []).forEach(o => out.push([o.item, o.qty * dbl * (crit ? 2 : 1) + (ms.extra || 0)]));
     }
     if (a.table) { const e = weighted(a.table); out.push([e.item === 'gem' ? randomGem(G.level(sk)) : e.item, ri(e.qty[0], e.qty[1]) * dbl]); }
-    (a.loot || []).forEach(l => { if (rnd() < l.chance) out.push([l.item === 'gem' ? randomGem(G.level(sk)) : l.item, l.qty * dbl, false, l.chance <= 0.005]); });
+    // pick-style actions (Thieving): one roll decides rare or common, then one weighted roll picks the common drop
+    let rareHit = false;
+    if (a.pick) {
+      const rmm = G.rareMult(a, ctx);
+      for (const r of (a.rare || [])) if (rnd() < r.chance * rmm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); rareHit = true; break; }
+      if (!rareHit && a.loot && a.loot.length) {
+        const l = weighted(a.loot.map(x => Object.assign({}, x, { weight: x.chance })));
+        out.push([l.item, l.qty * dbl, false, l.chance <= 0.005]);
+      }
+    }
+    if (!a.pick) (a.loot || []).forEach(l => { if (rnd() < l.chance) out.push([l.item === 'gem' ? randomGem(G.level(sk)) : l.item, l.qty * dbl, false, l.chance <= 0.005]); });
     (a.extra || []).forEach(l => { if (rnd() < l.chance * G.rareMult(a, ctx) ** 0.5) out.push([l.item, l.qty || 1, false, l.chance <= 0.005]); });
     if (a.gem && rnd() < 0.01 * G.rareMult(a, ctx)) out.push([randomGem(G.level(sk)), 1]);
     const rm = G.rareMult(a, ctx);
-    (a.rare || []).forEach(r => { if (rnd() < r.chance * rm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); } });
+    if (!a.pick) (a.rare || []).forEach(r => { if (rnd() < r.chance * rm) { out.push([r.item, 1, true]); G.emit('rare', { item: r.item, skill: sk }); } });
     const rareFound = out.filter(o => o[2] || o[3]).length;
     if (a.gold) G.addGold(ri(a.gold[0], a.gold[1]) * G.goldMult(sk, ctx));
     for (const [id, q, force] of out) {
@@ -555,6 +593,22 @@
     if (sh.requires && !G.S.shop[sh.requires]) return { ok: false, msg: 'Buy the previous upgrade first' };
     const cost = G.shopCost(sh); if (!G.spendGold(cost)) return { ok: false, msg: 'Not enough gold' };
     G.S.shop[id] = n + 1; G.dirty(); G.emit('change'); return { ok: true };
+  };
+  // skill upgrades: one line of small ranks per skill, bought in order
+  G.skillShopRank = s => Math.min(G.S.skillShop[s] || 0, R.skillShop[s] ? R.skillShop[s].ranks.length : 0);
+  G.skillShopNext = s => { const line = R.skillShop[s]; return line ? line.ranks[G.skillShopRank(s)] || null : null; };
+  G.canSkillShop = function (s) {
+    const r = G.skillShopNext(s); if (!r) return { ok: false, msg: 'All upgrades bought' };
+    if (G.level(s) < r.level) return { ok: false, msg: `Requires ${R.skills[s].name} level ${r.level}` };
+    if (G.S.gold < r.gold) return { ok: false, msg: 'Not enough gold' };
+    for (const id in r.items) if (G.qty(id) < r.items[id]) return { ok: false, msg: `Not enough ${R.items[id].name}` };
+    return { ok: true };
+  };
+  G.buySkillShop = function (s) {
+    const c = G.canSkillShop(s); if (!c.ok) return c;
+    const r = G.skillShopNext(s);
+    G.spendGold(r.gold); for (const id in r.items) G.removeItem(id, r.items[id]);
+    G.S.skillShop[s] = G.skillShopRank(s) + 1; G.dirty(); G.emit('change'); return { ok: true };
   };
   G.buyItem = function (id, n, currency) {
     const entry = currency === 'slayer' ? R.slayerShop.find(e => e.item === id) : R.shopItems.find(e => e[0] === id);
@@ -741,6 +795,8 @@
   G.importSave = function (str) {
     try { const S = JSON.parse(decodeURIComponent(escape(atob(str.trim())))); if (!S || S.v !== 2) return false; G.S = migrate(S); G.dirty(); G.save(); return true; } catch (e) { return false; }
   };
+  // replace the running game with another save (used by the online save)
+  G.adoptState = function (S) { G.S = migrate(S); G.dirty(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.S)); } catch (e) { /* ignore */ } };
   G.reset = function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } G.S = freshState(); G.dirty(); G.save(); };
   function migrate(S) {
     const f = freshState();
@@ -757,6 +813,17 @@
     S.bankOrder = S.bankOrder.filter(id => R.items[id] && S.bank[id] > 0);
     for (const id in S.bank) if (!R.items[id] || !S.bankOrder.includes(id)) delete S.bank[id];
     if (S.active && S.active.type === 'skill' && !G.action(S.active.skill, S.active.action)) S.active = null;
+    // Necromancy was removed: drop its skill, mastery, achievements, and any removed item the save still holds
+    for (const k of ['skills', 'mastery']) for (const sk in S[k]) if (!R.skills[sk]) delete S[k][sk];
+    for (const k of ['perSkill', 'famBySkill']) for (const sk in (S.stats[k] || {})) if (!R.skills[sk]) delete S.stats[k][sk];
+    for (const sk in (S.stats.gained || {})) if (!R.items[sk]) delete S.stats.gained[sk];
+    for (const id in (S.found || {})) if (!R.items[id]) delete S.found[id];
+    S.companions = (S.companions || []).map(c => (c && R.items[c.id] ? c : null));
+    for (const sl in S.equip) if (S.equip[sl] && !R.items[S.equip[sl]]) S.equip[sl] = null;
+    for (const sk in S.tools) if (!R.items[S.tools[sk]]) delete S.tools[sk];
+    for (const sk in S.potions) if (!S.potions[sk] || !R.skills[sk]) delete S.potions[sk];
+    for (const sk in (S.skillShop || {})) if (!R.skillShop[sk]) delete S.skillShop[sk];
+    for (const s in S.loadouts) { if (!R.skills[s]) { delete S.loadouts[s]; continue; } S.loadouts[s] = (S.loadouts[s] || []).map(id => (id && R.items[id] ? id : null)); }
     return S;
   }
   G.load = function () {

@@ -301,10 +301,10 @@
       potion(`${n} Potion ${'I'.repeat(t)}`, 3 + i * 4 + (t - 1) * 32, t, m, 200 + t * 100, 'Combat Potions', 'combat');
     }));
   const SKILL_POTS = ['mining', 'woodcutting', 'fishing', 'foraging', 'hunting', 'archaeology', 'astrology', 'farming', 'smithing', 'crafting', 'fletching', 'runecrafting', 'herblore', 'cooking', 'summoning',
-    'enchanting', 'construction', 'firemaking', 'alchemy', 'jewelcrafting', 'leatherworking', 'thieving', 'agility', 'sailing', 'necromancy', 'prayer'];
+    'enchanting', 'construction', 'firemaking', 'alchemy', 'jewelcrafting', 'leatherworking', 'thieving', 'agility', 'sailing', 'prayer'];
   const POT_NAMES = { mining: 'Miner\'s', woodcutting: 'Lumberjack\'s', fishing: 'Angler\'s', foraging: 'Forager\'s', hunting: 'Tracker\'s', archaeology: 'Digger\'s', astrology: 'Stargazer\'s', farming: 'Growth',
     smithing: 'Smith\'s', crafting: 'Artisan\'s', fletching: 'Fletcher\'s', runecrafting: 'Runic', herblore: 'Herbalist\'s', cooking: 'Chef\'s', summoning: 'Binder\'s', enchanting: 'Enchanter\'s',
-    construction: 'Builder\'s', firemaking: 'Kindler\'s', alchemy: 'Transmuter\'s', jewelcrafting: 'Jeweller\'s', leatherworking: 'Tanner\'s', thieving: 'Rogue\'s', agility: 'Nimble', sailing: 'Sailor\'s', necromancy: 'Gravecaller\'s', prayer: 'Devout' };
+    construction: 'Builder\'s', firemaking: 'Kindler\'s', alchemy: 'Transmuter\'s', jewelcrafting: 'Jeweller\'s', leatherworking: 'Tanner\'s', thieving: 'Rogue\'s', agility: 'Nimble', sailing: 'Sailor\'s', prayer: 'Devout' };
   SKILL_POTS.forEach((s, i) => [1, 2].forEach(t => {
     const mods = s === 'farming' ? { 'growth:farming': 10 * t } : { ['speed:' + s]: 3 * t, ['xp:' + s]: 5 * t };
     potion(`${POT_NAMES[s]} Potion ${'I'.repeat(t)}`, 2 + i * 3 + (t - 1) * 30, t, mods, 250 + t * 150, 'Skilling Potions', s);
@@ -325,7 +325,7 @@
     ['Loom Spider', 'crafting', 36, 'silk_cocoon'], ['Quill Owl', 'fletching', 40, 'heron_plume'], ['Rune Wisp', 'runecrafting', 44, 'charged_essence'], ['Shadow Cat', 'thieving', 48, 'inkcap'],
     ['Dig Beetle', 'archaeology', 52, 'relic_fragment'], ['Star Moth', 'astrology', 56, 'golden_stardust'], ['Root Sprite', 'farming', 60, 'mandrake'], ['Gem Magpie', 'jewelcrafting', 64, 'pearl'],
     ['Tanner Badger', 'leatherworking', 68, 'bear_claw'], ['Spell Raven', 'enchanting', 72, 'storm_feather'], ['Mortar Crab', 'construction', 75, 'strider_shell'], ['Wind Gull', 'sailing', 78, 'phoenix_feather'],
-    ['Leap Monkey', 'agility', 81, 'goldberry'], ['Philosopher Newt', 'alchemy', 84, 'salamander_tail'], ['Bone Hound', 'necromancy', 87, 'shadow_fang'], ['Brew Sprite', 'herblore', 70, 'ghostcap']];
+    ['Leap Monkey', 'agility', 81, 'goldberry'], ['Philosopher Newt', 'alchemy', 84, 'salamander_tail'], ['Brew Sprite', 'herblore', 70, 'ghostcap']];
   FAM.forEach(([name, s, lvl, sec], i) => {
     const shard = SHARDS[Math.min(3, Math.floor(lvl / 25))][0];
     const id = I(`${name} Tablet`, 'tablet', ['#3fae4b', '#3a8ee6', '#e2482a', '#f2c443'][Math.min(3, Math.floor(lvl / 25))], null, 1,
@@ -390,7 +390,7 @@
   });
   const ROOMS = [
     ['Workshop', [['smithing', 'crafting', 'fletching']], 'speed', 'Workbench'], ['Kitchen', [['cooking']], 'double', 'Table'], ['Garden', [['farming']], 'yield', 'Chair'],
-    ['Library', [['all']], 'xp', 'Bookcase'], ['Chapel', [['prayer', 'necromancy']], 'xp', 'Chair'], ['Trophy Hall', [['combat']], 'dmg', 'Wardrobe'],
+    ['Library', [['all']], 'xp', 'Bookcase'], ['Chapel', [['prayer']], 'xp', 'Chair'], ['Trophy Hall', [['combat']], 'dmg', 'Wardrobe'],
     ['Observatory', [['astrology', 'runecrafting']], 'speed', 'Table'], ['Dock', [['sailing', 'fishing']], 'speed', 'Bed'], ['Vault', [['bank']], 'slots', 'Wardrobe'], ['Bedroom', [['offline']], 'offline', 'Bed'],
   ];
   ROOMS.forEach(([room, [skills], kind, furn], ri) => {

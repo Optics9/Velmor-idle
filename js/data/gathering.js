@@ -245,7 +245,7 @@
   const CONS = [['The Woodsman', 1, ['woodcutting', 'firemaking']], ['The Angler', 8, ['fishing', 'cooking']], ['The Delver', 15, ['mining', 'smithing']], ['The Huntress', 22, ['hunting', 'leatherworking']],
     ['The Scholar', 30, ['runecrafting', 'magic', 'enchanting']], ['The Herbalist', 38, ['herblore', 'foraging', 'farming']], ['The Artisan', 46, ['crafting', 'fletching', 'jewelcrafting']],
     ['The Rogue', 54, ['thieving', 'agility']], ['The Warrior', 62, ['attack', 'strength', 'defence']], ['The Archer', 70, ['ranged', 'hitpoints', 'slayer']],
-    ['The Mystic', 78, ['prayer', 'necromancy', 'summoning']], ['The Navigator', 86, ['sailing', 'archaeology', 'construction']], ['The Alchemist', 94, ['alchemy', 'astrology']]];
+    ['The Mystic', 78, ['prayer', 'summoning']], ['The Navigator', 86, ['sailing', 'archaeology', 'construction']], ['The Alchemist', 94, ['alchemy', 'astrology']]];
   R.ASTRO_STARS = 8;
   // second and third bonus per skill: [mod, per level, label]
   const SPECIAL = {

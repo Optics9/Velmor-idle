@@ -17,9 +17,96 @@
     return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
 
-  function wrap(inner, size, vb) {
+  // Shared lighting for every icon: one hidden <svg> holds the filters, and each icon references them.
+  // Large art gets a soft bevel (light from the top left), a rim highlight and a contact shadow;
+  // small icons get a lighter version so they stay crisp in dense grids.
+  const FX = `<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true" focusable="false"><defs id="vfx-defs">
+    <filter id="vfx-lg" x="-12%" y="-12%" width="124%" height="130%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="b"/>
+      <feSpecularLighting in="b" surfaceScale="3" specularConstant=".75" specularExponent="16" lighting-color="#fff6e0" result="spec"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+      <feOffset in="SourceAlpha" dx="1.2" dy="1.6" result="off"/>
+      <feComposite in="SourceAlpha" in2="off" operator="out" result="rimTL"/>
+      <feFlood flood-color="#fff" flood-opacity=".28"/><feComposite in2="rimTL" operator="in" result="rim"/>
+      <feOffset in="SourceAlpha" dx="-1.4" dy="-1.8" result="off2"/>
+      <feComposite in="SourceAlpha" in2="off2" operator="out" result="rimBR"/>
+      <feFlood flood-color="#000" flood-opacity=".32"/><feComposite in2="rimBR" operator="in" result="shadeIn"/>
+      <feComposite in="SourceGraphic" in2="specIn" operator="arithmetic" k1="0" k2="1" k3=".42" k4="0" result="lit"/>
+      <feMerge result="body"><feMergeNode in="lit"/><feMergeNode in="rim"/><feMergeNode in="shadeIn"/></feMerge>
+      <feComposite in="body" in2="SourceAlpha" operator="in" result="bodyIn"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="sb"/><feOffset in="sb" dy="2.2" result="so"/>
+      <feFlood flood-color="#000" flood-opacity=".55"/><feComposite in2="so" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="bodyIn"/></feMerge>
+    </filter>
+    <filter id="vfx-xl" x="-12%" y="-12%" width="124%" height="130%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.6" result="b"/>
+      <feSpecularLighting in="b" surfaceScale="3" specularConstant=".75" specularExponent="16" lighting-color="#fff6e0" result="spec"><feDistantLight azimuth="225" elevation="42"/></feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="specIn"/>
+      <feOffset in="SourceAlpha" dx="1.2" dy="1.6" result="off"/>
+      <feComposite in="SourceAlpha" in2="off" operator="out" result="rimTL"/>
+      <feFlood flood-color="#fff" flood-opacity=".28"/><feComposite in2="rimTL" operator="in" result="rim"/>
+      <feOffset in="SourceAlpha" dx="-1.4" dy="-1.8" result="off2"/>
+      <feComposite in="SourceAlpha" in2="off2" operator="out" result="rimBR"/>
+      <feFlood flood-color="#000" flood-opacity=".32"/><feComposite in2="rimBR" operator="in" result="shadeIn"/>
+      <feComposite in="SourceGraphic" in2="specIn" operator="arithmetic" k1="0" k2="1" k3=".42" k4="0" result="lit"/>
+      <feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" seed="7" result="noise"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.8 .36" result="grainD"/>
+      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .7 -.42" result="grainL"/>
+      <feMerge result="body"><feMergeNode in="lit"/><feMergeNode in="grainD"/><feMergeNode in="grainL"/><feMergeNode in="rim"/><feMergeNode in="shadeIn"/></feMerge>
+      <feComposite in="body" in2="SourceAlpha" operator="in" result="bodyIn"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="sb"/><feOffset in="sb" dy="2.2" result="so"/>
+      <feFlood flood-color="#000" flood-opacity=".55"/><feComposite in2="so" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="bodyIn"/></feMerge>
+    </filter>
+    <filter id="vfx-sm" x="-12%" y="-12%" width="124%" height="130%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dx="1" dy="1.3" result="off"/>
+      <feComposite in="SourceAlpha" in2="off" operator="out" result="rimTL"/>
+      <feFlood flood-color="#fff" flood-opacity=".3"/><feComposite in2="rimTL" operator="in" result="rim"/>
+      <feOffset in="SourceAlpha" dx="-1" dy="-1.3" result="off2"/>
+      <feComposite in="SourceAlpha" in2="off2" operator="out" result="rimBR"/>
+      <feFlood flood-color="#000" flood-opacity=".3"/><feComposite in2="rimBR" operator="in" result="shadeIn"/>
+      <feMerge result="body"><feMergeNode in="SourceGraphic"/><feMergeNode in="rim"/><feMergeNode in="shadeIn"/></feMerge>
+      <feComposite in="body" in2="SourceAlpha" operator="in" result="bodyIn"/>
+      <feOffset in="SourceAlpha" dy="1.2" result="so"/><feGaussianBlur in="so" stdDeviation=".7" result="sb"/>
+      <feFlood flood-color="#000" flood-opacity=".5"/><feComposite in2="sb" operator="in" result="drop"/>
+      <feMerge><feMergeNode in="drop"/><feMergeNode in="bodyIn"/></feMerge>
+    </filter>
+  </defs></svg>`;
+  (function injectFx() {
+    if (typeof document === 'undefined') return;
+    const add = () => { if (!document.getElementById('vfx-lg')) document.body.insertAdjacentHTML('afterbegin', FX); };
+    if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+  })();
+
+  // Every flat colour becomes a soft gradient (lit from the top left, darker at the bottom right), so
+  // each shape reads as a rounded, shaded surface. Gradients are made once per colour and shared.
+  const madeGrad = new Set();
+  let gradDefs = null;
+  function gradFor(hex) {
+    let h = hex.slice(1).toLowerCase();
+    if (h.length === 3) h = h.split('').map(c => c + c).join('');
+    const id = 'vg' + h;
+    if (!madeGrad.has(id)) {
+      madeGrad.add(id);
+      if (!gradDefs) gradDefs = document.getElementById('vfx-defs');
+      const c = '#' + h;
+      if (gradDefs) gradDefs.insertAdjacentHTML('beforeend', `<linearGradient xmlns="http://www.w3.org/2000/svg" id="${id}" x1="0" y1="0" x2=".85" y2="1"><stop offset="0" stop-color="${shade(c, 0.3)}"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.28)}"/></linearGradient>`);
+    }
+    return `url(#${id})`;
+  }
+  const SKIP_GRAD = new Set(['#0d0e10', '#000', '#000000', 'none']);
+  function shadeFills(inner) {
+    if (typeof document === 'undefined') return inner;
+    return inner.replace(/fill="(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})"/g, (m, c) => (SKIP_GRAD.has(c.toLowerCase()) ? m : `fill="${gradFor(c)}"`));
+  }
+
+  function wrap(inner, size, vb, flat) {
     const s = size || 48;
-    return `<svg class="ico" width="${s}" height="${s}" viewBox="${vb || '0 0 64 64'}" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+    // a locked silhouette stays a flat shape: no shading or grain
+    if (!flat && !/fill="#(?!0d0e10")[0-9a-fA-F]{3,6}"/.test(inner) && inner.includes(SIL)) flat = true;
+    if (!flat) inner = shadeFills(inner);
+    const fx = flat ? '' : s >= 80 ? 'vfx-xl' : s >= 40 ? 'vfx-lg' : 'vfx-sm';
+    return `<svg class="ico" width="${s}" height="${s}" viewBox="${vb || '0 0 64 64'}" xmlns="http://www.w3.org/2000/svg">${fx ? `<g filter="url(#${fx})">${inner}</g>` : inner}</svg>`;
   }
 
   // ---------------------------------------------------------------- items
@@ -844,7 +931,6 @@
     leatherworking: () => ITEM.leather('#a5703f'),
     thieving: () => `<path d="M8 26 C16 18 26 22 32 26 C38 22 48 18 56 26 C54 36 46 40 38 36 L32 32 L26 36 C18 40 10 36 8 26 Z" fill="#33363c" stroke="#111" stroke-width="2"/><ellipse cx="20" cy="29" rx="4" ry="2.5" fill="#e9e2d0"/><ellipse cx="44" cy="29" rx="4" ry="2.5" fill="#e9e2d0"/>`,
     agility: () => `<circle cx="38" cy="12" r="6" fill="#e9c4a0"/><path d="M36 18 L30 34 L40 44 L36 58 M30 34 L18 42 L10 38 M34 24 L48 28 L54 22 M30 26 L20 22" stroke="#3fae4b" stroke-width="5" stroke-linecap="round" fill="none"/>`,
-    necromancy: () => ITEM.soul('#9fdcf5'),
     sailing: () => `<path d="M8 44 L56 44 L48 56 L16 56 Z" fill="#6a4a2a"/><path d="M32 8 L32 44" stroke="#4a3420" stroke-width="3"/><path d="M34 10 C50 18 52 32 34 40 Z" fill="#efe6cc"/><path d="M30 14 C20 22 20 34 30 40 Z" fill="#e0d6b8"/>`,
     bank: () => ITEM.chest('#8a5a2c'),
     shop: () => ITEM.coin(),
@@ -853,6 +939,8 @@
     collection: () => ITEM.bookcase('#7a4e2a'),
     achievements: () => `<path d="M16 8 L48 8 L46 26 C44 34 38 38 32 38 C26 38 20 34 18 26 Z" fill="#f2b632" stroke="#9a6a10" stroke-width="2"/><path d="M16 12 C6 12 6 26 18 26 M48 12 C58 12 58 26 46 26" stroke="#f2b632" stroke-width="3" fill="none"/><rect x="28" y="38" width="8" height="10" fill="#c98f1c"/><rect x="20" y="48" width="24" height="8" rx="2" fill="#7a5b1c"/>`,
     completion: () => `<path d="M32 6 L38 24 L58 24 L42 36 L48 56 L32 44 L16 56 L22 36 L6 24 L26 24 Z" fill="#f2b632" stroke="#9a6a10" stroke-width="2"/>`,
+    charm: () => ITEM.charm('#8a7ac0', '#f2d27a'),
+    cloud: () => `<path d="M18 46 C8 46 6 34 15 31 C14 21 26 16 32 23 C36 13 52 15 51 28 C60 29 60 46 49 46 Z" fill="#cfe6ff" stroke="#4a7fb8" stroke-width="3"/><path d="M32 42 L32 28 M25 34 L32 27 L39 34" stroke="#2a6fd6" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
     mastery: () => `<path d="M32 4 L40 20 L58 22 L44 34 L48 52 L32 42 L16 52 L20 34 L6 22 L24 20 Z" fill="#7ad6ff" stroke="#2a6a9a" stroke-width="2"/><circle cx="32" cy="30" r="7" fill="#e6f6ff"/>`,
     statistics: () => `<circle cx="32" cy="32" r="24" fill="#2a6fd6"/><rect x="20" y="30" width="6" height="16" fill="#fff"/><rect x="29" y="20" width="6" height="26" fill="#fff"/><rect x="38" y="26" width="6" height="20" fill="#fff"/>`,
     guide: () => `<rect x="14" y="8" width="36" height="48" rx="3" fill="#2a5fc6" stroke="#173a80" stroke-width="2"/><rect x="18" y="12" width="28" height="40" fill="#3a74e0"/><circle cx="32" cy="22" r="3" fill="#fff"/><rect x="29" y="28" width="6" height="16" fill="#fff"/>`,

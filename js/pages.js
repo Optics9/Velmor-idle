@@ -162,8 +162,7 @@
       let h = `<div class="bank-layout"><div class="panel"><div class="bank-head"><b style="font-size:18px">${glyph('bank', 24)} Bank</b><span class="muted">${G.bankUsed()} / ${G.bankSlots()} slots · Value ${fmt(G.bankValue())} gold</span><span class="spacer"></span>
         <input id="bank-search" placeholder="Search" value="${esc(st.search)}" data-input="bank-search"><select class="inp" data-change="bank-cat">${cats.map(c => `<option ${c === st.bankCat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="bank-grid">${ids.map(id => `<div class="bslot ${R.items[id].rare ? 'rare' : ''} ${st.bankSel === id ? 'sel' : ''}" data-act="bank-sel" data-id="${id}" data-item="${id}">${ico(id)}<span class="q" data-qty="${id}">${fmt(S.bank[id])}</span></div>`).join('') || '<div class="muted">Nothing here.</div>'}</div></div>`;
-      h += P.bank.itemPanel(st.bankSel && S.bank[st.bankSel] ? st.bankSel : null) + '</div>';
-      return h;
+      return h + '</div>';
     },
     itemPanel(id) {
       if (!id) return `<div class="panel item-panel muted center">Select an item to see what it does, where it comes from and where it is used.</div>`;
@@ -185,14 +184,20 @@
   };
   ACT['bank-search'] = el => { UI.state.search = el.value; UI.refresh(); };
   ACT['bank-cat'] = el => { UI.state.bankCat = el.value; UI.refresh(); };
-  ACT['bank-sel'] = el => { UI.state.bankSel = el.dataset.id; UI.state.sellN = 1; UI.refresh(); };
+  P.bank.popup = () => {
+    const id = UI.state.bankSel;
+    if (!id || !G.S.bank[id]) { UI.closeModal(); return; }
+    UI.modal(P.bank.itemPanel(id) + '<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>', 'item-pop');
+  };
+  const popAfter = f => el => { const r = f(el); P.bank.popup(); UI.refresh(); return r; };
+  ACT['bank-sel'] = el => { UI.state.bankSel = el.dataset.id; UI.state.sellN = 1; UI.refresh(); P.bank.popup(); };
   ACT['sell-n'] = el => { UI.state.sellN = +el.value; const it = R.items[UI.state.bankSel]; $('#sell-n').textContent = fmt(+el.value); el.parentElement.querySelector('.goldtxt').textContent = fmt(+el.value * it.sell) + ' gold'; };
-  ACT['bank-sell'] = el => { G.sell(el.dataset.id, UI.state.sellN || 1); UI.refresh(); };
-  ACT['bank-sell-all'] = el => { const it = R.items[el.dataset.id]; if (it.rare || it.equip) { UI.modal(`<h2>Sell all ${esc(it.name)}?</h2><p class="center">You will get ${fmt(G.qty(it.id) * it.sell)} gold.</p><div class="foot"><button class="btn btn-red" data-act="confirm-sell" data-id="${it.id}">Sell all</button><button class="btn" data-act="modal-close">Cancel</button></div>`); return; } G.sell(it.id, G.qty(it.id)); UI.refresh(); };
+  ACT['bank-sell'] = popAfter(el => { G.sell(el.dataset.id, UI.state.sellN || 1); UI.refresh(); });
+  ACT['bank-sell-all'] = el => { const it = R.items[el.dataset.id]; if (it.rare || it.equip) { UI.modal(`<h2>Sell all ${esc(it.name)}?</h2><p class="center">You will get ${fmt(G.qty(it.id) * it.sell)} gold.</p><div class="foot"><button class="btn btn-red" data-act="confirm-sell" data-id="${it.id}">Sell all</button><button class="btn" data-act="modal-close">Cancel</button></div>`); return; } G.sell(it.id, G.qty(it.id)); P.bank.popup(); UI.refresh(); };
   ACT['confirm-sell'] = el => { G.sell(el.dataset.id, G.qty(el.dataset.id)); UI.closeModal(); UI.refresh(); };
-  ACT['bank-equip'] = el => { const r = G.equip(el.dataset.id); UI.refresh(); if (r.ok) UI.toast({ kind: 'info', text: `Equipped ${iname(el.dataset.id)}`, item: el.dataset.id }); return r; };
-  ACT['bank-potion'] = el => { G.usePotion(el.dataset.id); UI.refresh(); };
-  ACT['bank-comp'] = el => { const r = G.equipCompanion(el.dataset.id, +el.dataset.i); UI.refresh(); return r || { ok: false, msg: 'Could not equip' }; };
+  ACT['bank-equip'] = popAfter(el => { const r = G.equip(el.dataset.id); UI.refresh(); if (r.ok) UI.toast({ kind: 'info', text: `Equipped ${iname(el.dataset.id)}`, item: el.dataset.id }); return r; });
+  ACT['bank-potion'] = popAfter(el => { G.usePotion(el.dataset.id); UI.refresh(); });
+  ACT['bank-comp'] = popAfter(el => { const r = G.equipCompanion(el.dataset.id, +el.dataset.i); UI.refresh(); return r || { ok: false, msg: 'Could not equip' }; });
   ACT['bank-food'] = el => { G.S.combat.food = el.dataset.id; UI.toast({ kind: 'info', text: `${iname(el.dataset.id)} set as food`, item: el.dataset.id }); };
   ACT['bank-open'] = el => {
     const r = G.open(el.dataset.id, +el.dataset.n); if (!r) return;
@@ -239,6 +244,9 @@
     render() {
       const S = G.S;
       let h = `<h2 class="page-h">${glyph('shop', 30)} Shop <span class="goldtxt" style="font-size:16px">${fmt(S.gold)} gold</span></h2>`;
+      const tab = UI.state.shopTab || 'skills';
+      h += `<div class="tabs"><button class="${tab === 'skills' ? 'on' : ''}" data-act="shoptab" data-t="skills">Skill upgrades</button><button class="${tab === 'general' ? 'on' : ''}" data-act="shoptab" data-t="general">General and supplies</button></div>`;
+      if (tab === 'skills') return h + skillShopHtml();
       ['General', 'Skilling', 'Combat'].forEach(cat => {
         h += `<div class="section-h">${esc(cat)} upgrades</div><div class="grid shop-grid">`;
         R.shop.filter(x => x.cat === cat).forEach(sh => {
@@ -252,6 +260,40 @@
       return h;
     },
   };
+  // skill upgrades: pick a skill, see its next rank and the whole line
+  function skillShopHtml() {
+    const S = G.S, list = R.skillList.filter(s => R.skillShop[s.id]);
+    let cur = UI.state.shopSkill;
+    if (!R.skillShop[cur]) { const c = UI.currentSkill(); cur = R.skillShop[c] ? c : list[0].id; }
+    const total = R.SKILL_SHOP_RANKS;
+    let h = `<p class="muted center" style="margin:-4px 0 12px">Each skill has ${total} small upgrades. Every rank needs a higher level in that skill, more gold, and better materials made by other skills.</p>`;
+    h += `<div class="sshop-layout"><div class="sshop-skills">${list.map(sk => { const n = G.skillShopRank(sk.id), can = G.canSkillShop(sk.id).ok;
+      return `<button class="sshop-skill ${sk.id === cur ? 'on' : ''}" data-act="shopskill" data-s="${sk.id}" title="${esc(sk.name)}">${glyph(sk.id, 22)}<span class="nm">${esc(sk.name)}</span><span class="n ${n >= total ? 'good' : ''}">${n}/${total}</span>${can ? '<i class="sshop-dot" title="An upgrade is ready to buy"></i>' : ''}</button>`; }).join('')}</div><div class="sshop-main">`;
+    const line = R.skillShop[cur], sk = R.skills[cur], n = G.skillShopRank(cur), next = line.ranks[n];
+    // what the bought ranks add up to
+    const sum = {}; line.ranks.slice(0, n).forEach(r => { for (const k in r.mods) sum[k] = Math.round(((sum[k] || 0) + r.mods[k]) * 100) / 100; });
+    const all = {}; line.ranks.forEach(r => { for (const k in r.mods) all[k] = Math.round(((all[k] || 0) + r.mods[k]) * 100) / 100; });
+    h += `<div class="panel sshop-head">${glyph(cur, 48)}<div style="flex:1;min-width:0"><div class="t">${esc(line.line)} <span class="muted">${n} / ${total}</span></div>
+      ${bar(pct(n, total), 'green')}
+      <div class="s">${n ? `Now: ${esc(modsText(sum))}` : 'No upgrades bought yet.'}</div><div class="s muted">All ${total}: ${esc(modsText(all))}</div></div></div>`;
+    if (next) {
+      const lvlOk = G.level(cur) >= next.level, goldOk = S.gold >= next.gold, c = G.canSkillShop(cur);
+      const mats = Object.entries(next.items).map(([id, q]) => { const have = G.qty(id), ok = have >= q;
+        return `<div class="sshop-mat">${ico(id, 32)}<div><div>${esc(iname(id))}</div><div class="${ok ? 'good' : 'bad'}" style="font-size:12px">${fmt(have)} / ${fmt(q)} <span class="muted">from ${esc(R.skills[R.items[id].skill] ? R.skills[R.items[id].skill].name : (R.skills[next.from] || {}).name || '')}</span></div></div></div>`; }).join('');
+      h += `<div class="panel sshop-next"><div class="row wrap" style="gap:6px"><b>Next: ${esc(next.name)}</b><span class="spacer"></span><span class="chip ${lvlOk ? 'good' : 'bad'}">${esc(sk.name)} level ${next.level}</span></div>
+        <div class="sshop-bonus">${esc(modsText(next.mods))}</div>
+        <div class="sshop-costs"><div class="sshop-mat">${glyph('gold', 32)}<div><div>Gold</div><div class="${goldOk ? 'good' : 'bad'}" style="font-size:12px">${fmt(S.gold)} / ${fmt(next.gold)}</div></div></div>${mats}</div>
+        <div class="row"><span class="muted" style="font-size:12px">${c.ok ? '' : esc(c.msg)}</span><span class="spacer"></span><button class="btn btn-gold" data-act="buy-sshop" data-s="${cur}" ${c.ok ? '' : 'disabled'}>Buy upgrade</button></div></div>`;
+    } else h += `<div class="panel sshop-next center good">Every ${esc(sk.name)} upgrade is bought.</div>`;
+    h += `<div class="panel sshop-list">${line.ranks.map((r, i) => { const st = i < n ? 'owned' : i === n ? 'next' : 'later';
+      return `<div class="sshop-row ${st}"><span class="rk">${i < n ? '&#10003;' : r.rank}</span><span class="lv">Lv ${r.level}</span><span class="bn">${esc(modsText(r.mods))}</span>
+        <span class="mt">${Object.entries(r.items).map(([id, q]) => `${ico(id, 20)}${fmt(q)}`).join(' ')}</span><span class="gd goldtxt">${fmt(r.gold)}</span></div>`; }).join('')}</div></div></div>`;
+    return h;
+  }
+  ACT.shoptab = el => { UI.state.shopTab = el.dataset.t; UI.refresh(); showPicked(); };
+  const showPicked = () => { const on = document.querySelector('.sshop-skill.on'); if (on) on.scrollIntoView({ block: 'nearest' }); };
+  ACT.shopskill = el => { UI.state.shopSkill = el.dataset.s; UI.refresh(); showPicked(); };
+  ACT['buy-sshop'] = el => { const r = G.buySkillShop(el.dataset.s); if (r.ok) UI.toast({ kind: 'info', text: 'Upgrade bought', sub: R.skillShop[el.dataset.s].ranks[G.skillShopRank(el.dataset.s) - 1].name }); else UI.toast({ kind: 'warn', text: r.msg }); UI.refresh(); return r; };
   ACT['buy-shop'] = el => { const r = G.buyShop(el.dataset.id); UI.refresh(); return r; };
   ACT['buy-item'] = el => { const r = G.buyItem(el.dataset.id, +el.dataset.n); UI.refresh(); return r; };
 
@@ -340,9 +382,9 @@
     render() {
       return `<div class="panel guide"><h2 class="page-h">${glyph('guide', 30)} Guide</h2>
         <p>Velmor Idle is an idle game about mastering ${R.skillList.length} skills. Pick an action and it repeats on its own, even while you are away (up to ${Math.round(G.maxOfflineMs() / 3600000)} hours).</p>
-        <h3>Skills</h3><p><b>Gathering</b> skills (Mining, Woodcutting, Fishing, Foraging, Hunting, Archaeology, Astrology, Farming) collect raw materials. <b>Production</b> skills turn them into bars, gear, food, potions, runes and more. <b>Utility</b> skills (Thieving, Agility, Sailing, Necromancy) earn gold, permanent upgrades and companions. <b>Combat</b> uses everything you make.</p>
+        <h3>Skills</h3><p><b>Gathering</b> skills (Mining, Woodcutting, Fishing, Foraging, Hunting, Archaeology, Astrology, Farming) collect raw materials. <b>Production</b> skills turn them into bars, gear, food, potions, runes and more. <b>Utility</b> skills (Thieving, Agility, Sailing) earn gold, permanent upgrades and companions. <b>Combat</b> uses everything you make.</p>
         <h3>Mastery</h3><p>Every skill has 108 achievements (18 challenges in each of six tiers): Beginner, Novice, Intermediate, Advanced, Expert and Elite. They are challenges, not plain training: levels, action counts and XP never count. Skilling challenges ask you to train with potions and companions active (also while away and on high-level actions), to build up the skill's speed, XP, double and rare-find bonuses, and to chart its constellation and buy its Astrology bonuses. Combat challenges ask for flawless kills, boss and world boss kills, fights above your level, kills with potions and prayers, kills in a full armour set, dungeon runs and stronger gear. Each one adds mastery points to that skill's mastery bar, and harder tiers add more (1, 2, 3, 5, 8 and 12 points). Every 20 points gives the skill a small permanent buff (+0.5% XP and a little of its main bonus), and six milestones give bigger buffs. Every action also has its own mastery from 1 to 99, with milestones at 10, 25, 50, 75 and 99, and reaching 99 in every action of a skill unlocks its relic.</p>
-        <h3>Tools, potions and companions</h3><p>Gathering skills have a tool slot (forge tools in Smithing). Each skill has a potion slot (brew potions in Herblore). Two companion slots hold familiars (Summoning) and thralls (Necromancy); a familiar helps only its own skill.</p>
+        <h3>Tools, potions and companions</h3><p>Gathering skills have a tool slot (forge tools in Smithing). Each skill has a potion slot (brew potions in Herblore). Two companion slots hold familiars (Summoning); a familiar helps only its own skill.</p>
         <h3>Farming</h3><p>Plots grow in real time. Compost prevents crop failure and raises yield.</p>
         <h3>Upgrades</h3><p>Construction rooms, Agility obstacles and Sailing ship parts are built once and give permanent bonuses. Astrology produces no items: studying a constellation earns insight and can discover its stars, and insight buys permanent bonuses for the skills that constellation watches. More discovered stars unlock stronger bonuses.</p>
         <h3>Combat</h3><p>Melee beats ranged, ranged beats magic and magic beats melee: you deal 15% more damage and take 15% less from the weaker style. Ranged uses arrows or bolts and magic uses runes. Set food and auto eat before you fight. Prayers drain prayer points, which you get by burying bones. Slayer tasks give coins for the Slayer shop and unlock Slayer areas. Dungeons are chains of monsters ending in a boss with unique gear, set pieces and pets.</p>
@@ -358,6 +400,12 @@
       return `<div class="panel guide"><h2 class="page-h">${glyph('settings', 30)} Settings</h2>
         <div class="row" style="padding:6px 0"><label class="row"><input type="checkbox" data-change="set-toasts" ${S.settings.toasts !== false ? 'checked' : ''}> Show item notifications</label></div>
         <div class="row" style="padding:6px 0">Offline progress cap: <b>${Math.round(G.maxOfflineMs() / 3600000)} hours</b></div>
+        <h3 style="margin-top:16px">Online save</h3>
+        <p class="cloud-status cloud-${window.Cloud ? Cloud.status : 'off'}">${esc(window.Cloud ? Cloud.detail : 'Online save is not available.')}</p>
+        <p class="muted" style="font-size:12px">When you play on claude.ai while signed in, your progress is saved online to your account every 30 seconds and when you leave, so you can carry on from another device. It is private to you. This browser keeps its own copy too, so the game still works offline.</p>
+        <div class="row wrap"><button class="btn btn-green" data-act="cloud-sync">Save online now</button><button class="btn" data-act="cloud-load">Load online save</button></div>
+        ${(() => { const b = window.Cloud && Cloud.backupInfo && Cloud.backupInfo(); return b ? `<p class="muted" style="font-size:12px;margin-top:8px">Earlier save kept: ${esc(b.what)}, total level ${b.level}, ${esc(b.ago)}.</p><div class="row wrap"><button class="btn btn-blue" data-act="save-undo">Restore earlier save</button></div>` : ''; })()}
+        <h3 style="margin-top:16px">This browser</h3>
         <div class="row wrap" style="margin-top:10px"><button class="btn btn-blue" data-act="save-now">Save now</button><button class="btn" data-act="export">Export save</button><button class="btn" data-act="import">Import save</button><button class="btn btn-red" data-act="reset">Reset game</button></div></div>`;
     },
   };
@@ -365,9 +413,9 @@
   ACT['save-now'] = () => { G.save(); UI.toast({ kind: 'info', text: 'Game saved' }); };
   ACT.export = () => UI.modal(`<h2>Export save</h2><textarea readonly>${esc(G.exportSave())}</textarea><div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`);
   ACT.import = () => UI.modal(`<h2>Import save</h2><textarea id="import-box" placeholder="Paste a save here"></textarea><div class="foot"><button class="btn btn-green" data-act="do-import">Import</button><button class="btn" data-act="modal-close">Cancel</button></div>`);
-  ACT['do-import'] = () => { const ok = G.importSave($('#import-box').value); UI.closeModal(); UI.toast({ kind: ok ? 'info' : 'warn', text: ok ? 'Save imported' : 'That save could not be read' }); UI.go(UI.page); };
-  ACT.reset = () => UI.modal(`<h2>Reset the game?</h2><p class="center">This deletes all progress in this browser and cannot be undone.</p><div class="foot"><button class="btn btn-red" data-act="do-reset">Reset</button><button class="btn" data-act="modal-close">Cancel</button></div>`);
-  ACT['do-reset'] = () => { G.reset(); UI.closeModal(); UI.go('woodcutting'); };
+  ACT['do-import'] = () => { if (window.Cloud && Cloud.backup) Cloud.backup('this device before the import'); const ok = G.importSave($('#import-box').value); UI.closeModal(); UI.toast({ kind: ok ? 'info' : 'warn', text: ok ? 'Save imported' : 'That save could not be read' }); UI.go(UI.page); };
+  ACT.reset = () => UI.modal(`<h2>Reset the game?</h2><p class="center">This deletes all progress in this browser and, if you use online save, replaces your online save with the new game. You can restore it once from Settings in this browser.</p><div class="foot"><button class="btn btn-red" data-act="do-reset">Reset</button><button class="btn" data-act="modal-close">Cancel</button></div>`);
+  ACT['do-reset'] = () => { if (window.Cloud && Cloud.backup) Cloud.backup('this device before the reset'); G.reset(); UI.closeModal(); UI.go('woodcutting'); };
 
   // ============================================================= OFFLINE SUMMARY
   UI.offlineModal = function (s) {

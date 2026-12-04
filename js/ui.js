@@ -61,16 +61,20 @@
   const SIDE = [
     { h: null, items: [['bank', 'Bank', 'bank'], ['shop', 'Shop', 'shop'], ['equipment', 'Equipment', 'equipment']] },
     { h: 'Combat', items: [['combat', 'Combat', 'combat'], 'attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer'] },
-    { h: 'Gathering', group: 'Gathering' },
-    { h: 'Production', group: 'Production' },
-    { h: 'Utility', group: 'Utility' },
+    // passive skills run in the background while you train something else
+    { h: 'Passive', items: ['farming'] },
+    { h: 'Non-combat', skills: s => s.group !== 'Combat' && s.id !== 'farming',
+      // related skills sit side by side: wood, stone and metal, magic, water, plants, beasts, nerve
+      order: ['woodcutting', 'firemaking', 'fletching', 'construction', 'mining', 'smithing', 'crafting', 'jewelcrafting', 'runecrafting', 'enchanting', 'astrology', 'archaeology',
+        'fishing', 'cooking', 'sailing', 'foraging', 'herblore', 'alchemy', 'hunting', 'leatherworking', 'summoning', 'thieving', 'agility'] },
     { h: 'Progress', items: [['collection', 'Collection Log', 'collection'], ['achievements', 'Achievements', 'achievements'], ['completion', 'Completion', 'completion'], ['statistics', 'Statistics', 'statistics'], ['guide', 'Guide', 'guide'], ['settings', 'Settings', 'settings']] },
   ];
   function sideHtml() {
     let h = '';
     SIDE.forEach(g => {
       if (g.h) h += `<div class="side-group">${esc(g.h)}</div>`;
-      const items = g.group ? R.skillList.filter(s => s.group === g.group).map(s => s.id) : g.items;
+      let items = g.skills ? R.skillList.filter(g.skills).map(s => s.id) : g.items;
+      if (g.order) items = g.order.filter(id => items.includes(id)).concat(items.filter(id => !g.order.includes(id)));
       items.forEach(x => {
         if (typeof x === 'string') {
           const s = R.skills[x];
@@ -95,6 +99,9 @@
           <div class="cs-xp"><div class="lbl">Skill XP</div><div class="val" data-top="cs-xp"></div></div>
           <div class="ring" data-top="cs-ring"></div>
         </div>
+        <nav class="topnav" id="topnav-sync">
+          <button class="topnav-btn sync-btn cloud-off" data-act="cloud-sync" data-top="sync" title="Save your progress online now">${glyph('cloud', 26)}<i class="sync-dot"></i><span class="sub" data-top="sync-lbl">Sync now</span></button>
+        </nav>
         <nav class="topnav" id="topnav-right">
           <button class="topnav-btn" data-act="mastery-modal">${glyph('mastery', 26)}<span class="sub lbl-txt">Mastery</span></button>
           <button class="topnav-btn" data-act="go" data-page="statistics">${glyph('statistics', 26)}<span class="sub lbl-txt">Statistics</span></button>
@@ -327,6 +334,11 @@
   ACT['go-current'] = () => { const A = G.S.active; UI.go(A ? (A.type === 'combat' ? 'combat' : A.skill) : UI.currentSkill()); };
   ACT.menu = () => $('#app').classList.toggle('side-open');
   ACT['modal-close'] = () => UI.closeModal();
+  ACT.drops = el => UI.dropsModal(el.dataset.skill, el.dataset.id);
+  ACT.loadout = el => UI.loadoutModal(el.dataset.skill);
+  ACT['lo-equip'] = el => { const r = G.loadoutEquip(el.dataset.skill, el.dataset.id); if (!r.ok) UI.toast({ kind: 'warn', text: r.msg }); UI.loadoutModal(el.dataset.skill); UI.refresh(); };
+  ACT['lo-remove'] = el => { const r = G.loadoutRemove(el.dataset.skill, +el.dataset.i); if (!r.ok) UI.toast({ kind: 'warn', text: r.msg }); UI.loadoutModal(el.dataset.skill); UI.refresh(); };
+  ACT['astro-jump'] = () => { const e = document.getElementById('astro-bonuses'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   ACT['modal-close-back'] = () => UI.closeModal();
   ACT.toggle = el => { const r = G.toggle(el.dataset.skill, el.dataset.id); UI.refresh(); return r; };
   ACT.stop = () => { G.stop(); UI.refresh(); };
@@ -351,12 +363,12 @@
       });
     }
     return `<div class="panel skill-head">
-      <div class="sh-title">${glyph(s.id, 40)}<div><div class="t">${esc(s.name)}</div><div class="d">${esc(s.desc || '')}</div></div></div>
+      <div class="sh-title">${glyph(s.id, 40)}<div><div class="t">${esc(s.name)}${s.id === 'astrology' ? ` <span class="chip insight-chip" data-act="astro-jump" data-tip="Insight is earned by studying constellations and spent on the bonuses further down this page.">${glyph('astrology', 14)}<b data-insight></b> insight</span>` : ''}</div><div class="d">${esc(s.desc || '')}</div></div></div>
       <div class="sh-bars">
         <div class="lbls"><span data-sklbl="${s.id}"></span></div>${bar(0, '', `title="Skill XP"`).replace('<i ', `<i data-skxp="${s.id}" `)}
         ${hasM ? `<div class="lbls sh-mastery" data-act="mastery-modal-s" data-skill="${s.id}"><span>Skill Mastery</span><span data-sptstxt="${s.id}"></span></div><div class="bar gold" data-act="mastery-modal-s" data-skill="${s.id}" style="cursor:pointer"><i data-spts="${s.id}"></i></div>` : ''}
       </div>
-      <div class="sh-slots">${slots}${hasM ? `<button class="btn btn-sm btn-blue" data-act="mastery-modal-s" data-skill="${s.id}">Mastery</button>` : ''}</div>
+      <div class="sh-slots">${slots}${G.hasLoadout(s.id) ? loadoutSlot(s) : ''}${hasM ? `<button class="btn btn-sm btn-blue" data-act="mastery-modal-s" data-skill="${s.id}">Mastery</button>` : ''}</div>
     </div>`;
   };
   ACT['mastery-modal-s'] = el => UI.masteryModal(el.dataset.skill);
@@ -375,6 +387,47 @@
     return UI.skillHead(s) + body;
   };
 
+  function loadoutSlot(s) {
+    const L = G.loadout(s.id), n = L.filter(Boolean).length, first = L.find(Boolean);
+    return `<div class="mini-slot" data-act="loadout" data-skill="${s.id}" data-tip="${esc(s.name)} loadout: equip items that boost ${esc(s.name)}."><div class="box ${n ? 'filled' : ''} loadout-box">${first ? ico(first) : glyph('charm', 20)}<span class="q">${n}/${L.length}</span></div>Loadout</div>`;
+  }
+  UI.loadoutModal = function (sk) {
+    const s = R.skills[sk], L = G.loadout(sk);
+    const fits = G.S.bankOrder.filter(id => G.qty(id) > 0 && G.loadoutFits(sk, id));
+    const bonus = id => esc(modsText(Object.fromEntries(Object.entries(R.items[id].equip.mods).filter(([k]) => G.loadoutKey(k)))));
+    let h = `<h2>${esc(s.name)} loadout</h2><p class="center muted" style="margin-top:-6px">Equip up to ${L.length} items that boost ${esc(s.name)}. Only their skill bonuses count here. Tools, potions and familiars stay in their own slots.</p>`;
+    h += `<div class="loadout-slots">${L.map((id, i) => id ? `<div class="panel lo-slot">${ico(id, 44)}<div class="lo-t"><b>${esc(iname(id))}</b><div class="good">${bonus(id)}</div></div><button class="btn btn-sm" data-act="lo-remove" data-skill="${sk}" data-i="${i}">Remove</button></div>`
+      : `<div class="panel lo-slot empty"><div class="lo-empty">${glyph('charm', 30)}</div><div class="lo-t muted">Empty slot</div></div>`).join('')}</div>`;
+    // uniques and other gear equipped elsewhere that already boost this skill
+    const elsewhere = Object.entries(G.S.equip).filter(([sl, id]) => id && R.items[id] && R.items[id].equip && sl !== 'ammo' && G.loadoutFits(sk, id)).map(([sl, id]) => id)
+      .concat(Object.values(G.S.tools).filter(id => id && R.items[id] && G.loadoutFits(sk, id)));
+    h += `<div class="section-h" style="margin-top:14px">Equipped for ${esc(s.name)}</div>`;
+    const eq = L.filter(Boolean).concat(elsewhere);
+    h += eq.length ? `<div class="lo-list">${eq.map(id => `<div class="lo-row">${ico(id, 32)}<div class="lo-t"><b>${esc(iname(id))}</b>${R.items[id].rare ? ' <span class="chip">Unique</span>' : ''}<div class="good">${bonus(id)}</div></div><span class="muted">${L.includes(id) ? 'In loadout' : 'Worn'}</span></div>`).join('')}</div>`
+      : `<p class="center muted">Nothing equipped boosts ${esc(s.name)} yet.</p>`;
+    h += `<div class="section-h" style="margin-top:14px">Items in your bank that boost ${esc(s.name)}</div>`;
+    h += fits.length ? `<div class="lo-list">${fits.map(id => { const inL = L.includes(id), full = !L.includes(null);
+        return `<div class="lo-row">${ico(id, 32)}<div class="lo-t"><b>${esc(iname(id))}</b><div class="muted">${bonus(id)}</div></div><button class="btn btn-sm btn-green" data-act="lo-equip" data-skill="${sk}" data-id="${id}" ${inL || full ? 'disabled' : ''}>${inL ? 'Equipped' : 'Equip'}</button></div>`; }).join('')}</div>`
+      : `<p class="center muted">None yet. Rare finds from ${esc(s.name)}, Thieving uniques and other items that boost ${esc(s.name)} can go here.</p>`;
+    h += `<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`;
+    UI.modal(h, 'wide');
+  };
+  // every possible drop of an action, with chances
+  UI.dropsModal = function (sk, aid) {
+    const a = G.action(sk, aid); if (!a) return;
+    const row = (id, qty, ch, rare) => { const f = G.S.found[id];
+      return `<div class="drop-row ${rare ? 'rare' : ''}">${islot(id, null, { unfound: rare && !f })}<div class="lo-t"><b>${esc(iname(id))}</b>${rare && R.items[id].desc ? `<div class="muted" style="font-size:12px">${esc(R.items[id].desc)}</div>` : ''}</div><span class="dq">${qty != null ? 'x' + fmt(qty) : ''}</span><span class="dc">${chanceTxt(ch)}</span><span class="df ${f ? 'good' : 'muted'}">${f ? 'Found' : 'Not found'}</span></div>`; };
+    const r = G.rates(a);
+    let h = `<h2>${esc(a.name)}: possible drops</h2><p class="center muted" style="margin-top:-6px">Level ${a.level} · ${a.success != null ? Math.round(r.success * 100) + '% success · ' : ''}${a.pick ? 'each success is a rare find or one common drop.' : 'each item rolls on its own every successful action.'}</p>`;
+    if (a.gold) h += `<div class="drop-row"><div class="islot">${glyph('gold', 34)}</div><div class="lo-t"><b>Gold</b></div><span class="dq">${fmt(a.gold[0])}-${fmt(a.gold[1])}</span><span class="dc">Always</span><span class="df"></span></div>`;
+    (a.outputs || []).forEach(o => { h += row(o.item, o.qty, 1, false); });
+    (a.loot || []).slice().sort((x, y) => y.chance - x.chance).forEach(l => { h += row(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, G.lootShare(a, l), false); });
+    const rares = (a.extra || []).concat(a.rare || []);
+    if (rares.length) h += `<div class="section-h" style="margin-top:12px">Rare finds</div>` + rares.map(x => row(x.item, 1, x.chance, true)).join('');
+    h += `<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>`;
+    UI.modal(h, 'wide');
+  };
+
   // rewards summary for an action
   function rewards(a, small) {
     let h = '';
@@ -390,7 +443,9 @@
       const tot = a.table.reduce((x, e) => x + (e.weight || 1), 0);
       a.table.forEach(e => { h += islot(e.item === 'gem' ? 'rough_amber' : e.item, `${e.qty[0]}${e.qty[1] !== e.qty[0] ? '-' + e.qty[1] : ''}`, Object.assign({ pct: chanceTxt((e.weight || 1) / tot) }, sz)); });
     }
-    (a.loot || []).forEach(l => { h += islot(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, Object.assign({ pct: chanceTxt(l.chance) }, sz)); });
+    const loot = a.loot || [], cut = loot.length > 4 ? 3 : loot.length;
+    loot.slice(0, cut).forEach(l => { h += islot(l.item === 'gem' ? 'rough_amber' : l.item, l.qty, Object.assign({ pct: chanceTxt(G.lootShare(a, l)) }, sz)); });
+    if (loot.length > cut) h += `<div class="islot more-slot ${small ? 'sm' : ''}" data-act="drops" data-skill="${a.skill}" data-id="${a.id}" data-tip="See every possible drop">+${loot.length - cut}</div>`;
     if (a.gold) h += `<div class="islot ${small ? 'sm' : ''}" data-tip="${fmt(a.gold[0])}-${fmt(a.gold[1])} gold">${glyph('gold', small ? 24 : 34)}<span class="q">${fmt(a.gold[1])}</span></div>`;
     return h;
   }
@@ -416,7 +471,7 @@
     let cat = UI.state.cat[s.id];
     if (cats && !cats.includes(cat)) { const A = G.S.active; const ca = A && A.type === 'skill' && A.skill === s.id && G.action(s.id, A.action); cat = ca ? ca.cat : cats[0]; UI.state.cat[s.id] = cat; }
     let h = '';
-    if (cats) h += `<div class="tabs">${cats.map(c => { const n = acts.filter(a => a.cat === c); const un = n.filter(a => G.level(s.id) >= a.level).length; return `<button class="${c === cat ? 'on' : ''}" data-act="cat" data-cat="${esc(c)}">${esc(c)}<span class="n">${un}/${n.length}</span></button>`; }).join('')}</div>`;
+    if (cats) h += `<div class="cat-layout"><div class="cat-side">${cats.map(c => { const n = acts.filter(a => a.cat === c); const un = n.filter(a => G.level(s.id) >= a.level).length; return `<div class="cat-btn ${c === cat ? 'on' : ''}" data-act="cat" data-cat="${esc(c)}">${actionArtSmall(n[0])}<div><div class="t">${esc(c)}</div><div class="s">${un} / ${n.length} unlocked</div></div></div>`; }).join('')}</div><div class="cat-main">`;
     const list = cats ? acts.filter(a => a.cat === cat) : acts;
     const A = G.S.active;
     h += `<div class="grid ${wide ? 'wide-grid' : 'tall-grid'}">`;
@@ -441,12 +496,12 @@
       } else {
         h += `<div class="panel tcard ${act ? 'active' : ''}"><div class="corner"><span class="chip">Lv ${a.level}</span></div>
           ${actionArt(a, false, 110).replace('class="ico"', 'class="ico big"')}<div class="nm">${esc(a.name)}</div><div class="chips">${chips}</div>
-          <div class="lbl">${a.constellation ? 'Discovery' : 'Rewards'}</div><div class="rew">${rewards(a)}</div>${rareRow(a)}${mast}<div class="stun" data-stun="${s.id}|${a.id}"></div>
+          <div class="lbl">${a.constellation ? 'Discovery' : 'Rewards'}</div><div class="rew">${rewards(a)}</div>${rareRow(a)}${(a.loot && a.loot.length) || a.table ? `<button class="btn btn-sm drops-btn" data-act="drops" data-skill="${s.id}" data-id="${a.id}">Possible drops</button>` : ''}${mast}<div class="stun" data-stun="${s.id}|${a.id}"></div>
           <div class="bar thin green card-progress"><i data-prog="${s.id}|${a.id}"></i></div>
           <button class="btn ${act ? 'btn-red' : 'btn-green'}" data-act="toggle" data-skill="${s.id}" data-id="${a.id}">${act ? 'Stop' : esc(s.verb || 'Start')}</button></div>`;
       }
     }
-    return h + '</div>';
+    return h + '</div>' + (cats ? '</div></div>' : '');
   };
 
   // ------------------------------------------------------------- recipes (production)
@@ -458,16 +513,17 @@
     if (!cats.includes(cat)) { const ca = A && A.type === 'skill' && A.skill === s.id && G.action(s.id, A.action); cat = ca ? ca.cat : cats[0]; UI.state.cat[s.id] = cat; }
     let sel = UI.state.sel[s.id];
     if (!sel || !G.action(s.id, sel)) { sel = (A && A.type === 'skill' && A.skill === s.id) ? A.action : (acts.find(a => a.cat === cat) || acts[0]).id; UI.state.sel[s.id] = sel; }
-    let left = '<div class="cat-list">';
+    let left = '<div class="cat-side">';
     cats.forEach(c => {
       const ca = acts.filter(a => a.cat === c); if (!ca.length) return;
       const minL = Math.min(...ca.map(a => a.level));
-      if (G.level(s.id) < minL) left += `<div class="cat-btn locked"><b>${esc(c)}</b><span>Unlocks at ${esc(s.name)} level ${minL}</span></div>`;
+      if (G.level(s.id) < minL) left += `<div class="cat-btn locked"><b>${esc(c)}</b><span>Unlocks at level ${minL}</span></div>`;
       else left += `<div class="cat-btn ${c === cat ? 'on' : ''}" data-act="cat" data-cat="${esc(c)}">${actionArtSmall(ca[0])}<div><div class="t">${esc(c)}</div><div class="s">${ca.filter(a => a.level <= G.level(s.id)).length} / ${ca.length} recipes</div></div></div>`;
     });
     left += '</div>';
     const list = acts.filter(a => a.cat === cat);
     const subs = Array.from(new Set(list.map(a => a.sub || a.cat)));
+    const selPanel = UI.selectedPanel(s, G.action(s.id, sel)); let placed = false;
     let mid = `<div class="panel recipe-panel"><div class="hdr"><span class="tab-label">Choose Recipe</span></div>`;
     subs.forEach(sub => {
       mid += `<div class="recipe-section"><div class="sec-h">${esc(sub)}</div><div class="recipe-grid">`;
@@ -480,11 +536,12 @@
           ${main ? ico(main).replace('class="ico"', 'class="ico main"') : glyph(s.id, 52)}<div style="min-width:0"><div class="nm">${esc(a.name)}</div>
           ${lk ? `<div class="orange" style="font-size:12px">Level ${a.level}</div>` : `<div class="ins">${Object.entries(a.inputs || {}).map(([k, n]) => islot(k, n, { sm: true })).join('')}</div>`}</div>
           <span class="xpchip">${fmt(a.xp)} XP</span></div>`;
+        if (a.id === sel) { mid += `<div class="sel-inline">${selPanel}</div>`; placed = true; }
       });
       mid += '</div></div>';
     });
     mid += '</div>';
-    return `<div class="produce-layout">${left}${mid}${UI.selectedPanel(s, G.action(s.id, sel))}</div>`;
+    return `<div class="cat-layout">${left}<div class="cat-main">${mid}${placed ? '' : selPanel}</div></div>`;
   };
   function actionArtSmall(a) { const main = a.outputs && a.outputs[0] && a.outputs[0].item; return main ? ico(main, 36) : glyph(a.skill, 36); }
   UI.selectedPanel = function (s, a) {
@@ -558,7 +615,7 @@
   // ------------------------------------------------------------- astrology
   UI.astrologyBody = function () {
     const S = G.S;
-    let h = `<div class="section-h">${glyph('astrology', 20)}Constellation bonuses <span class="muted" style="font-size:12px;font-weight:400">Insight <b class="astro-insight" data-insight></b> · discover stars to unlock stronger bonuses</span></div><div class="grid astro-grid">`;
+    let h = `<div class="section-h" id="astro-bonuses">${glyph('astrology', 20)}Constellation bonuses <span class="muted" style="font-size:12px;font-weight:400">Insight <b class="astro-insight" data-insight></b> · discover stars to unlock stronger bonuses</span></div><div class="grid astro-grid">`;
     let lockedShown = 0;
     R.astrology.forEach(c => {
       const locked = G.level('astrology') < c.level;
