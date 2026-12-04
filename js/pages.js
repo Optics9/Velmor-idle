@@ -162,8 +162,7 @@
       let h = `<div class="bank-layout"><div class="panel"><div class="bank-head"><b style="font-size:18px">${glyph('bank', 24)} Bank</b><span class="muted">${G.bankUsed()} / ${G.bankSlots()} slots · Value ${fmt(G.bankValue())} gold</span><span class="spacer"></span>
         <input id="bank-search" placeholder="Search" value="${esc(st.search)}" data-input="bank-search"><select class="inp" data-change="bank-cat">${cats.map(c => `<option ${c === st.bankCat ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
         <div class="bank-grid">${ids.map(id => `<div class="bslot ${R.items[id].rare ? 'rare' : ''} ${st.bankSel === id ? 'sel' : ''}" data-act="bank-sel" data-id="${id}" data-item="${id}">${ico(id)}<span class="q" data-qty="${id}">${fmt(S.bank[id])}</span></div>`).join('') || '<div class="muted">Nothing here.</div>'}</div></div>`;
-      h += P.bank.itemPanel(st.bankSel && S.bank[st.bankSel] ? st.bankSel : null) + '</div>';
-      return h;
+      return h + '</div>';
     },
     itemPanel(id) {
       if (!id) return `<div class="panel item-panel muted center">Select an item to see what it does, where it comes from and where it is used.</div>`;
@@ -185,14 +184,20 @@
   };
   ACT['bank-search'] = el => { UI.state.search = el.value; UI.refresh(); };
   ACT['bank-cat'] = el => { UI.state.bankCat = el.value; UI.refresh(); };
-  ACT['bank-sel'] = el => { UI.state.bankSel = el.dataset.id; UI.state.sellN = 1; UI.refresh(); };
+  P.bank.popup = () => {
+    const id = UI.state.bankSel;
+    if (!id || !G.S.bank[id]) { UI.closeModal(); return; }
+    UI.modal(P.bank.itemPanel(id) + '<div class="foot"><button class="btn" data-act="modal-close">Close</button></div>', 'item-pop');
+  };
+  const popAfter = f => el => { const r = f(el); P.bank.popup(); UI.refresh(); return r; };
+  ACT['bank-sel'] = el => { UI.state.bankSel = el.dataset.id; UI.state.sellN = 1; UI.refresh(); P.bank.popup(); };
   ACT['sell-n'] = el => { UI.state.sellN = +el.value; const it = R.items[UI.state.bankSel]; $('#sell-n').textContent = fmt(+el.value); el.parentElement.querySelector('.goldtxt').textContent = fmt(+el.value * it.sell) + ' gold'; };
-  ACT['bank-sell'] = el => { G.sell(el.dataset.id, UI.state.sellN || 1); UI.refresh(); };
-  ACT['bank-sell-all'] = el => { const it = R.items[el.dataset.id]; if (it.rare || it.equip) { UI.modal(`<h2>Sell all ${esc(it.name)}?</h2><p class="center">You will get ${fmt(G.qty(it.id) * it.sell)} gold.</p><div class="foot"><button class="btn btn-red" data-act="confirm-sell" data-id="${it.id}">Sell all</button><button class="btn" data-act="modal-close">Cancel</button></div>`); return; } G.sell(it.id, G.qty(it.id)); UI.refresh(); };
+  ACT['bank-sell'] = popAfter(el => { G.sell(el.dataset.id, UI.state.sellN || 1); UI.refresh(); });
+  ACT['bank-sell-all'] = el => { const it = R.items[el.dataset.id]; if (it.rare || it.equip) { UI.modal(`<h2>Sell all ${esc(it.name)}?</h2><p class="center">You will get ${fmt(G.qty(it.id) * it.sell)} gold.</p><div class="foot"><button class="btn btn-red" data-act="confirm-sell" data-id="${it.id}">Sell all</button><button class="btn" data-act="modal-close">Cancel</button></div>`); return; } G.sell(it.id, G.qty(it.id)); P.bank.popup(); UI.refresh(); };
   ACT['confirm-sell'] = el => { G.sell(el.dataset.id, G.qty(el.dataset.id)); UI.closeModal(); UI.refresh(); };
-  ACT['bank-equip'] = el => { const r = G.equip(el.dataset.id); UI.refresh(); if (r.ok) UI.toast({ kind: 'info', text: `Equipped ${iname(el.dataset.id)}`, item: el.dataset.id }); return r; };
-  ACT['bank-potion'] = el => { G.usePotion(el.dataset.id); UI.refresh(); };
-  ACT['bank-comp'] = el => { const r = G.equipCompanion(el.dataset.id, +el.dataset.i); UI.refresh(); return r || { ok: false, msg: 'Could not equip' }; };
+  ACT['bank-equip'] = popAfter(el => { const r = G.equip(el.dataset.id); UI.refresh(); if (r.ok) UI.toast({ kind: 'info', text: `Equipped ${iname(el.dataset.id)}`, item: el.dataset.id }); return r; });
+  ACT['bank-potion'] = popAfter(el => { G.usePotion(el.dataset.id); UI.refresh(); });
+  ACT['bank-comp'] = popAfter(el => { const r = G.equipCompanion(el.dataset.id, +el.dataset.i); UI.refresh(); return r || { ok: false, msg: 'Could not equip' }; });
   ACT['bank-food'] = el => { G.S.combat.food = el.dataset.id; UI.toast({ kind: 'info', text: `${iname(el.dataset.id)} set as food`, item: el.dataset.id }); };
   ACT['bank-open'] = el => {
     const r = G.open(el.dataset.id, +el.dataset.n); if (!r) return;

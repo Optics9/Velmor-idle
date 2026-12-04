@@ -312,7 +312,7 @@ table.io td.num { text-align: center; width: 54px; }
 @keyframes splat { from { opacity: 1; transform: translate(-50%, -50%) scale(1.3); } to { opacity: 0; transform: translate(-50%, -140%) scale(1); } }
 
 /* ------------------------------------------------------------- bank */
-.bank-layout { display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 14px; align-items: start; }
+.bank-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; align-items: start; }
 .bank-grid { display: grid; grid-template-columns: repeat(auto-fill, 56px); gap: 10px 8px; padding: 14px; }
 .bslot { width: 56px; height: 56px; background: #1b1c20; border: 1px solid #3b3d45; border-radius: 4px; display: grid; place-items: center; cursor: pointer; position: relative; }
 .bslot:hover { border-color: #777; }
@@ -698,3 +698,5 @@ table.plain td.r, table.plain th.r { text-align: right; }
   .skill-head .sh-bars { min-width: 180px; }
   .skill-head .sh-slots { gap: 8px; }
 }
+.modal.item-pop { max-width: 380px; width: 92vw; }
+.modal.item-pop .item-panel { position: static; padding: 4px; border: 0; background: none; box-shadow: none; }

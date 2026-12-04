@@ -394,6 +394,13 @@
     let h = `<h2>${esc(s.name)} loadout</h2><p class="center muted" style="margin-top:-6px">Equip up to ${L.length} items that boost ${esc(s.name)}. Only their skill bonuses count here. Tools, potions and familiars stay in their own slots.</p>`;
     h += `<div class="loadout-slots">${L.map((id, i) => id ? `<div class="panel lo-slot">${ico(id, 44)}<div class="lo-t"><b>${esc(iname(id))}</b><div class="good">${bonus(id)}</div></div><button class="btn btn-sm" data-act="lo-remove" data-skill="${sk}" data-i="${i}">Remove</button></div>`
       : `<div class="panel lo-slot empty"><div class="lo-empty">${glyph('charm', 30)}</div><div class="lo-t muted">Empty slot</div></div>`).join('')}</div>`;
+    // uniques and other gear equipped elsewhere that already boost this skill
+    const elsewhere = Object.entries(G.S.equip).filter(([sl, id]) => id && R.items[id] && R.items[id].equip && sl !== 'ammo' && G.loadoutFits(sk, id)).map(([sl, id]) => id)
+      .concat(Object.values(G.S.tools).filter(id => id && R.items[id] && G.loadoutFits(sk, id)));
+    h += `<div class="section-h" style="margin-top:14px">Equipped for ${esc(s.name)}</div>`;
+    const eq = L.filter(Boolean).concat(elsewhere);
+    h += eq.length ? `<div class="lo-list">${eq.map(id => `<div class="lo-row">${ico(id, 32)}<div class="lo-t"><b>${esc(iname(id))}</b>${R.items[id].rare ? ' <span class="chip">Unique</span>' : ''}<div class="good">${bonus(id)}</div></div><span class="muted">${L.includes(id) ? 'In loadout' : 'Worn'}</span></div>`).join('')}</div>`
+      : `<p class="center muted">Nothing equipped boosts ${esc(s.name)} yet.</p>`;
     h += `<div class="section-h" style="margin-top:14px">Items in your bank that boost ${esc(s.name)}</div>`;
     h += fits.length ? `<div class="lo-list">${fits.map(id => { const inL = L.includes(id), full = !L.includes(null);
         return `<div class="lo-row">${ico(id, 32)}<div class="lo-t"><b>${esc(iname(id))}</b><div class="muted">${bonus(id)}</div></div><button class="btn btn-sm btn-green" data-act="lo-equip" data-skill="${sk}" data-id="${id}" ${inL || full ? 'disabled' : ''}>${inL ? 'Equipped' : 'Equip'}</button></div>`; }).join('')}</div>`
