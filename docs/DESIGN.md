@@ -129,3 +129,4 @@ Each rank gives one small bonus from a four-step cycle, so a full line adds roug
 - Thieving drop mechanic: a successful pickpocket makes one roll for the unique rare, and if that misses it makes a single weighted roll for one common item. The listed chances are each item's share of that roll, so they add up to 100%.
 - Bank: selecting an item opens a popup with its info, equip and sell buttons (no scrolling). Each skill's loadout lists everything equipped for that skill, including worn uniques, marked Unique.
 - Skills with several sections (Mining, Fishing, Foraging, Hunting, Archaeology, Thieving) list them as a vertical bar down the left with icons and names, on mobile too. Recipe skills already had a left category list.
+- Recipe skills (Smithing, Cooking, Fletching, Crafting and the rest) use the same left-side section bar, with names beside icons, on desktop and mobile.

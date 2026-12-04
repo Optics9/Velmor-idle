@@ -509,11 +509,11 @@
     if (!cats.includes(cat)) { const ca = A && A.type === 'skill' && A.skill === s.id && G.action(s.id, A.action); cat = ca ? ca.cat : cats[0]; UI.state.cat[s.id] = cat; }
     let sel = UI.state.sel[s.id];
     if (!sel || !G.action(s.id, sel)) { sel = (A && A.type === 'skill' && A.skill === s.id) ? A.action : (acts.find(a => a.cat === cat) || acts[0]).id; UI.state.sel[s.id] = sel; }
-    let left = '<div class="cat-list">';
+    let left = '<div class="cat-side">';
     cats.forEach(c => {
       const ca = acts.filter(a => a.cat === c); if (!ca.length) return;
       const minL = Math.min(...ca.map(a => a.level));
-      if (G.level(s.id) < minL) left += `<div class="cat-btn locked"><b>${esc(c)}</b><span>Unlocks at ${esc(s.name)} level ${minL}</span></div>`;
+      if (G.level(s.id) < minL) left += `<div class="cat-btn locked"><b>${esc(c)}</b><span>Unlocks at level ${minL}</span></div>`;
       else left += `<div class="cat-btn ${c === cat ? 'on' : ''}" data-act="cat" data-cat="${esc(c)}">${actionArtSmall(ca[0])}<div><div class="t">${esc(c)}</div><div class="s">${ca.filter(a => a.level <= G.level(s.id)).length} / ${ca.length} recipes</div></div></div>`;
     });
     left += '</div>';
@@ -535,7 +535,7 @@
       mid += '</div></div>';
     });
     mid += '</div>';
-    return `<div class="produce-layout">${left}${mid}${UI.selectedPanel(s, G.action(s.id, sel))}</div>`;
+    return `<div class="cat-layout">${left}<div class="cat-main"><div class="produce-inner">${mid}${UI.selectedPanel(s, G.action(s.id, sel))}</div></div></div>`;
   };
   function actionArtSmall(a) { const main = a.outputs && a.outputs[0] && a.outputs[0].item; return main ? ico(main, 36) : glyph(a.skill, 36); }
   UI.selectedPanel = function (s, a) {

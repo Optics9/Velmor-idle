@@ -716,3 +716,7 @@ table.plain td.r, table.plain th.r { text-align: right; }
   .cat-side .cat-btn .s { font-size: 10px; }
   .cat-main .tall-grid, .cat-main .wide-grid { grid-template-columns: 1fr; }
 }
+
+.produce-inner { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+@media (max-width: 1280px) { .produce-inner { grid-template-columns: minmax(0, 1fr); } .produce-inner .selected-panel { position: static; } }
+@media (max-width: 600px) { .cat-side .cat-btn.locked { font-size: 11px; padding: 6px 2px; } }
