@@ -63,14 +63,18 @@
     { h: 'Combat', items: [['combat', 'Combat', 'combat'], 'attack', 'strength', 'defence', 'hitpoints', 'ranged', 'magic', 'prayer', 'slayer'] },
     // passive skills run in the background while you train something else
     { h: 'Passive', items: ['farming'] },
-    { h: 'Non-combat', skills: s => s.group !== 'Combat' && s.id !== 'farming' },
+    { h: 'Non-combat', skills: s => s.group !== 'Combat' && s.id !== 'farming',
+      // related skills sit side by side: wood, stone and metal, magic, water, plants, beasts, nerve
+      order: ['woodcutting', 'firemaking', 'fletching', 'construction', 'mining', 'smithing', 'crafting', 'jewelcrafting', 'runecrafting', 'enchanting', 'astrology', 'archaeology',
+        'fishing', 'cooking', 'sailing', 'foraging', 'herblore', 'alchemy', 'hunting', 'leatherworking', 'summoning', 'thieving', 'agility'] },
     { h: 'Progress', items: [['collection', 'Collection Log', 'collection'], ['achievements', 'Achievements', 'achievements'], ['completion', 'Completion', 'completion'], ['statistics', 'Statistics', 'statistics'], ['guide', 'Guide', 'guide'], ['settings', 'Settings', 'settings']] },
   ];
   function sideHtml() {
     let h = '';
     SIDE.forEach(g => {
       if (g.h) h += `<div class="side-group">${esc(g.h)}</div>`;
-      const items = g.skills ? R.skillList.filter(g.skills).map(s => s.id) : g.items;
+      let items = g.skills ? R.skillList.filter(g.skills).map(s => s.id) : g.items;
+      if (g.order) items = g.order.filter(id => items.includes(id)).concat(items.filter(id => !g.order.includes(id)));
       items.forEach(x => {
         if (typeof x === 'string') {
           const s = R.skills[x];
