@@ -131,3 +131,4 @@ Each rank gives one small bonus from a four-step cycle, so a full line adds roug
 - Skills with several sections (Mining, Fishing, Foraging, Hunting, Archaeology, Thieving) list them as a vertical bar down the left with icons and names, on mobile too. Recipe skills already had a left category list.
 - Recipe skills (Smithing, Cooking, Fletching, Crafting and the rest) use the same left-side section bar, with names beside icons, on desktop and mobile.
 - Non-combat sidebar order groups related skills: Woodcutting, Firemaking, Fletching, Construction; Mining, Smithing, Crafting, Jewelcrafting; Runecrafting, Enchanting, Astrology, Archaeology; Fishing, Cooking, Sailing; Foraging, Herblore, Alchemy; Hunting, Leatherworking, Summoning; Thieving, Agility.
+- Recipe skills show the selected recipe's craft panel directly under the selected recipe card instead of at the bottom of the page.

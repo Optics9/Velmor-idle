@@ -523,6 +523,7 @@
     left += '</div>';
     const list = acts.filter(a => a.cat === cat);
     const subs = Array.from(new Set(list.map(a => a.sub || a.cat)));
+    const selPanel = UI.selectedPanel(s, G.action(s.id, sel)); let placed = false;
     let mid = `<div class="panel recipe-panel"><div class="hdr"><span class="tab-label">Choose Recipe</span></div>`;
     subs.forEach(sub => {
       mid += `<div class="recipe-section"><div class="sec-h">${esc(sub)}</div><div class="recipe-grid">`;
@@ -535,11 +536,12 @@
           ${main ? ico(main).replace('class="ico"', 'class="ico main"') : glyph(s.id, 52)}<div style="min-width:0"><div class="nm">${esc(a.name)}</div>
           ${lk ? `<div class="orange" style="font-size:12px">Level ${a.level}</div>` : `<div class="ins">${Object.entries(a.inputs || {}).map(([k, n]) => islot(k, n, { sm: true })).join('')}</div>`}</div>
           <span class="xpchip">${fmt(a.xp)} XP</span></div>`;
+        if (a.id === sel) { mid += `<div class="sel-inline">${selPanel}</div>`; placed = true; }
       });
       mid += '</div></div>';
     });
     mid += '</div>';
-    return `<div class="cat-layout">${left}<div class="cat-main"><div class="produce-inner">${mid}${UI.selectedPanel(s, G.action(s.id, sel))}</div></div></div>`;
+    return `<div class="cat-layout">${left}<div class="cat-main">${mid}${placed ? '' : selPanel}</div></div>`;
   };
   function actionArtSmall(a) { const main = a.outputs && a.outputs[0] && a.outputs[0].item; return main ? ico(main, 36) : glyph(a.skill, 36); }
   UI.selectedPanel = function (s, a) {
