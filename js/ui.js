@@ -467,7 +467,7 @@
     let cat = UI.state.cat[s.id];
     if (cats && !cats.includes(cat)) { const A = G.S.active; const ca = A && A.type === 'skill' && A.skill === s.id && G.action(s.id, A.action); cat = ca ? ca.cat : cats[0]; UI.state.cat[s.id] = cat; }
     let h = '';
-    if (cats) h += `<div class="tabs">${cats.map(c => { const n = acts.filter(a => a.cat === c); const un = n.filter(a => G.level(s.id) >= a.level).length; return `<button class="${c === cat ? 'on' : ''}" data-act="cat" data-cat="${esc(c)}">${esc(c)}<span class="n">${un}/${n.length}</span></button>`; }).join('')}</div>`;
+    if (cats) h += `<div class="cat-layout"><div class="cat-side">${cats.map(c => { const n = acts.filter(a => a.cat === c); const un = n.filter(a => G.level(s.id) >= a.level).length; return `<div class="cat-btn ${c === cat ? 'on' : ''}" data-act="cat" data-cat="${esc(c)}">${actionArtSmall(n[0])}<div><div class="t">${esc(c)}</div><div class="s">${un} / ${n.length} unlocked</div></div></div>`; }).join('')}</div><div class="cat-main">`;
     const list = cats ? acts.filter(a => a.cat === cat) : acts;
     const A = G.S.active;
     h += `<div class="grid ${wide ? 'wide-grid' : 'tall-grid'}">`;
@@ -497,7 +497,7 @@
           <button class="btn ${act ? 'btn-red' : 'btn-green'}" data-act="toggle" data-skill="${s.id}" data-id="${a.id}">${act ? 'Stop' : esc(s.verb || 'Start')}</button></div>`;
       }
     }
-    return h + '</div>';
+    return h + '</div>' + (cats ? '</div></div>' : '');
   };
 
   // ------------------------------------------------------------- recipes (production)

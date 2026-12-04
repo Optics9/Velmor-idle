@@ -703,3 +703,16 @@ table.plain td.r, table.plain th.r { text-align: right; }
 }
 .modal.item-pop { max-width: 380px; width: 92vw; }
 .modal.item-pop .item-panel { position: static; padding: 4px; border: 0; background: none; box-shadow: none; }
+
+.cat-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; }
+.cat-main { min-width: 0; }
+.cat-side { display: flex; flex-direction: column; gap: 6px; position: sticky; top: 0; }
+.cat-side .cat-btn .ico { width: 32px; height: 32px; flex: none; }
+.cat-side .cat-btn .t { font-size: 14px; }
+@media (max-width: 600px) {
+  .cat-layout { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+  .cat-side .cat-btn { flex-direction: column; text-align: center; gap: 2px; padding: 8px 4px; min-width: 0; }
+  .cat-side .cat-btn .t { font-size: 12px; }
+  .cat-side .cat-btn .s { font-size: 10px; }
+  .cat-main .tall-grid, .cat-main .wide-grid { grid-template-columns: 1fr; }
+}
